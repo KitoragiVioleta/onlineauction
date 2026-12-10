@@ -30,7 +30,7 @@
 **Мета**: зафіксувати поведінку прототипу до змін, що зачіпають сценарії.
 Ця фаза блокує всі історії користувача.
 
-- [ ] T004 Після виконання T001 і T003 запустити незмінений прототип командою `mvn exec:java` та зберегти лише його успішний stdout у `src/test/resources/main-stdout-baseline.txt`.
+- [ ] T004 Після T001 і T003 створити в `src/test/java/onlineauction/MainOutputCapture.java` спільний UTF-8 засіб із методом `captureMainStdout()` та точкою входу, який викликає `onlineauction.Main`; точка входу записує лише захоплений stdout у `src/test/resources/main-stdout-baseline.txt` і не виводить Maven-логи. До змін сценаріїв скомпілювати засіб через `mvn -q test-compile` і запустити через `mvn -q -Dexec.mainClass=onlineauction.MainOutputCapture -Dexec.classpathScope=test exec:java`.
 
 **Контрольна точка**: базова структура Maven готова, а вихідний stdout
 збережено до змін сценаріїв.
@@ -102,11 +102,11 @@ UML показує Guice, прив’язки, фабрику й збереже�
 
 ### Тести історії користувача 3
 
-- [ ] T019 [P] [US3] Додати JUnit-регресійний тест, який запускає успішний сценарій і порівнює його stdout із `src/test/resources/main-stdout-baseline.txt` у `src/test/java/onlineauction/MainOutputRegressionTest.java`.
+- [ ] T019 [P] [US3] Додати JUnit-регресійний тест у `src/test/java/onlineauction/MainOutputRegressionTest.java`, який використовує той самий `MainOutputCapture` з `src/test/java/onlineauction/MainOutputCapture.java` і порівнює лише UTF-8 stdout `onlineauction.Main` із `src/test/resources/main-stdout-baseline.txt`, без виводу Maven.
 
 ### Документація історії користувача 3
 
-- [ ] T020 [P] [US3] Оновити кореневий `README.md`: описати проєкт, команди `mvn clean verify` і `mvn exec:java`, а також точні шляхи `target/onlineauction.db` і `target/auction-bids.html`.
+- [ ] T020 [P] [US3] Оновити кореневий `README.md`: описати проєкт, перед командами Maven у блоці PowerShell навести `chcp 65001` і `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`, зберегти команди `mvn clean verify` і `mvn exec:java`, а також указати точні шляхи `target/onlineauction.db` і `target/auction-bids.html`.
 - [ ] T021 [P] [US3] Оновити `docs/class.mmd`, показавши композицію `Lot`–`Bid`, інтерфейс і SQLite-реалізацію сервісу, Guice-модуль і прив’язку, `@Inject`-конструктор із `final`-полем та assisted-фабрику.
 - [ ] T022 [P] [US3] Оновити `docs/sequence.mmd`, показавши створення модуля й `Injector`, отримання фабрики через `injector.getInstance(...)`, assisted-параметри, створення `Lot`, впровадження сервісу, запис і читання ставок та генерацію HTML.
 
@@ -117,7 +117,7 @@ UML показує Guice, прив’язки, фабрику й збереже�
 
 **Мета**: перевірити результат за планом і контрактом.
 
-- [ ] T023 Виконати `mvn clean verify` і `mvn exec:java` згідно з `specs/003-sqlite-auction-persistence/quickstart.md`; перевірити stdout, код завершення, точні шляхи `target/onlineauction.db` і `target/auction-bids.html`, а також поведінку помилок з’єднання, збереження, читання й запису HTML.
+- [ ] T023 Виконати `mvn clean verify` і `mvn exec:java` згідно з `specs/003-sqlite-auction-persistence/quickstart.md`; вручну пройти quickstart для SC-004 без окремого вимірювання часу, а також перевірити stdout, код завершення, точні шляхи `target/onlineauction.db` і `target/auction-bids.html` та процедури відтворення помилок з’єднання, збереження, читання й запису HTML.
 
 ## Залежності та порядок виконання
 
