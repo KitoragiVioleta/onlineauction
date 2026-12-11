@@ -8,10 +8,12 @@ import java.util.List;
 
 /** Роль продавця, яка створює, подає та знімає власні лоти. */
 public final class Seller extends AuctionParticipant implements ITradingRules {
+    private final LotFactory lotFactory;
     private final List<Lot> lots = new ArrayList<>();
 
-    public Seller(String participantId, String displayName) {
+    public Seller(String participantId, String displayName, LotFactory lotFactory) {
         super(participantId, displayName);
+        this.lotFactory = lotFactory;
     }
 
     @Override
@@ -26,7 +28,7 @@ public final class Seller extends AuctionParticipant implements ITradingRules {
 
     public Lot createLot(String lotId, String description, BigDecimal startingPrice) {
         // Створює лот і додає його до власності продавця.
-        Lot lot = new Lot(lotId, description, startingPrice);
+        Lot lot = lotFactory.createLot(lotId, description, startingPrice);
         lots.add(lot);
         System.out.printf("Створення лоту: %s (%s), стартова ціна %s%n",
                 lot.getLotId(), lot.getDescription(), lot.getStartingPrice());

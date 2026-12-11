@@ -1,4 +1,12 @@
 sequenceDiagram
+  participant Main
+  participant SqliteModule
+  participant Guice
+  participant Injector
+  participant Connection
+  participant IBidPersistenceService
+  participant SqliteBidPersistenceService
+  participant LotFactory
   actor Seller
   actor Moderator
   actor Bidder
@@ -6,13 +14,34 @@ sequenceDiagram
   participant Lot
   participant Bid
   participant IAcquiringService
+  participant HtmlReportGenerator
 
+  Main->>SqliteModule: new SqliteModule()
+  Main->>Guice: createInjector(SqliteModule)
+  Guice-->>Main: Injector
+  Main->>Injector: getInstance(Connection.class)
+  Injector->>SqliteModule: provideConnection()
+  SqliteModule-->>Injector: SQLite connection (target/onlineauction.db)
+  Injector-->>Main: Connection
+  Main->>Injector: getInstance(IBidPersistenceService.class)
+  Injector->>SqliteBidPersistenceService: @Inject(Connection)
+  SqliteBidPersistenceService->>SqliteBidPersistenceService: create table bids
+  Injector-->>Main: IBidPersistenceService
+  Main->>IBidPersistenceService: clearBids()
+  Main->>Injector: getInstance(LotFactory.class)
+  Injector-->>Main: assisted LotFactory
+  Main->>Seller: new Seller(id, name, LotFactory)
   Seller->>Seller: createLot(lotId, description, startingPrice)
-  Seller->>Lot: Lot(lotId, description, startingPrice)
+  Seller->>LotFactory: createLot(lotId, description, startingPrice)
+  LotFactory->>Injector: create assisted-injected Lot
+  Injector->>SqliteBidPersistenceService: resolve IBidPersistenceService singleton
+  SqliteBidPersistenceService-->>Injector: service
+  Injector-->>LotFactory: injected service
+  LotFactory->>Lot: @Inject Lot(@Assisted parameters, service)
   Seller->>Seller: createAuction(auctionId, lot, startTime, endTime, minimumIncrement, acquiringService)
   Seller->>Seller: canPerform(lot)
   Seller->>Auction: Auction(auctionId, lot, startTime, endTime, minimumIncrement, acquiringService)
-  Note over Auction,IAcquiringService: залежність впроваджується через конструктор
+  Note over Auction,IAcquiringService: наявна залежність еквайрингу впроваджується вручну через конструктор
   Seller->>Auction: getLot()
   Seller->>Seller: canPerform(lot)
   Seller->>Auction: submitForModeration()
@@ -35,6 +64,9 @@ sequenceDiagram
       alt Сума достатня
         Auction->>Lot: addBid(amount, submittedAt, bidder)
         Lot->>Bid: Bid(amount, submittedAt, bidder)
+        Lot->>IBidPersistenceService: saveBid(lotId, bid)
+        IBidPersistenceService->>SqliteBidPersistenceService: INSERT accepted bid
+        SqliteBidPersistenceService-->>IBidPersistenceService: committed row
         Lot-->>Auction: accepted Bid
         Auction->>Bidder: recordBid(bid)
         Auction-->>Bidder: ставка прийнята
@@ -120,3 +152,8 @@ sequenceDiagram
     Auction->>Auction: close()
     Note over Auction: статус = Завершено без переможця
   end
+  Main->>HtmlReportGenerator: generate(target/auction-bids.html)
+  HtmlReportGenerator->>IBidPersistenceService: findAllBids()
+  IBidPersistenceService->>SqliteBidPersistenceService: SELECT bids ORDER BY row_id
+  SqliteBidPersistenceService-->>IBidPersistenceService: BidRecord list
+  HtmlReportGenerator-->>Main: UTF-8 static HTML report

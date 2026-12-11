@@ -1,5 +1,7 @@
 package onlineauction;
 
+import com.google.inject.Inject;
+import com.google.inject.assistedinject.Assisted;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -12,12 +14,17 @@ public final class Lot {
     private final String lotId;
     private final String description;
     private final BigDecimal startingPrice;
+    private final IBidPersistenceService bidPersistenceService;
     private final List<Bid> bids = new ArrayList<>();
 
-    public Lot(String lotId, String description, BigDecimal startingPrice) {
+    @Inject
+    public Lot(@Assisted("lotId") String lotId, @Assisted("description") String description,
+               @Assisted BigDecimal startingPrice, IBidPersistenceService bidPersistenceService) {
         this.lotId = requireText(lotId, "Ідентифікатор лоту");
         this.description = requireText(description, "Опис лоту");
         this.startingPrice = requireNonNegative(startingPrice, "Стартова ціна");
+        this.bidPersistenceService = Objects.requireNonNull(
+                bidPersistenceService, "Сервіс збереження ставок не може бути null");
     }
 
     public String getLotId() {
@@ -35,6 +42,7 @@ public final class Lot {
     public Bid addBid(BigDecimal amount, LocalDateTime submittedAt, Bidder bidder) {
         // Створює та зберігає прийняту ставку.
         Bid bid = new Bid(amount, submittedAt, bidder);
+        bidPersistenceService.saveBid(lotId, bid);
         bids.add(bid);
         return bid;
     }

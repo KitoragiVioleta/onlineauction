@@ -1,32 +1,23 @@
 # Імітаційний прототип онлайн-аукціону
 
-Самостійний консольний прототип на Java 17 демонструє життєвий цикл лоту: створення,
-модерацію, активні торги, прийняті й відхилені ставки, завершення з переможцем,
-відхилення з повторним поданням, зняття та завершення без переможця.
+Консольний прототип на Java 21 демонструє життєвий цикл лотів і аукціонів:
+модерацію, приймання та відхилення ставок, визначення переможця й альтернативні
+завершення. Прийняті ставки зберігаються у локальній SQLite-базі за допомогою
+сервісу, прив’язаного через Google Guice; після успішного сценарію формується
+статичний HTML-звіт. Еквайринг залишається симуляцією. Зовнішній сервер,
+вебсервер і мережеві ресурси не використовуються.
 
-Дані зберігаються лише в пам’яті одного запуску. Проєкт не використовує БД,
-мережу, зовнішні сервіси, ручне введення або сторонні бібліотеки. Оплата є
-симуляцією та лише виводить повідомлення.
-
-## Windows PowerShell
+## Збирання та запуск у Windows PowerShell
 
 ```powershell
+chcp 65001
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
-New-Item -ItemType Directory build | Out-Null
-javac -encoding UTF-8 --release 17 -d build (Get-ChildItem -Recurse src -Filter *.java).FullName
-java '-Dstdout.encoding=UTF-8' -cp build onlineauction.Main
+mvn clean verify
+mvn exec:java
 ```
 
-## Linux/macOS bash
+Для Linux/macOS виконайте `mvn clean verify`, а потім `mvn exec:java` у терміналі
+з установленим JDK 21 і Maven.
 
-```bash
-rm -rf build
-mkdir -p build
-javac -encoding UTF-8 --release 17 -d build $(find src -name '*.java')
-java -Dstdout.encoding=UTF-8 -cp build onlineauction.Main
-```
-
-Запуск не читає stdin, є детермінованим і має завершуватися з кодом `0` не
-більш ніж за 10 секунд. Українські повідомлення stdout є основним контрактом
-перевірки.
+Після запуску база даних міститься у `target/onlineauction.db`, а сторінка зі
+ставками — у `target/auction-bids.html`. Звіт можна відкрити локально у браузері.

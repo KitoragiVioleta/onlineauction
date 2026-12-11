@@ -12,8 +12,9 @@ class AuctionParticipant {
 }
 
 class Seller {
+  -LotFactory lotFactory
   -List~Lot~ lots
-  +Seller(String participantId, String displayName)
+  +Seller(String participantId, String displayName, LotFactory lotFactory)
   +override String getRole()
   +override boolean canPerform(Lot lot)
   -void requireOwnedAuction(Auction auction)
@@ -104,8 +105,9 @@ class Lot {
   -String lotId
   -String description
   -BigDecimal startingPrice
+  -final IBidPersistenceService bidPersistenceService
   -List~Bid~ bids
-  +Lot(String lotId, String description, BigDecimal startingPrice)
+  +@Inject Lot(@Assisted lotId, @Assisted description, @Assisted startingPrice, IBidPersistenceService bidPersistenceService)
   +String getLotId()
   +String getDescription()
   +BigDecimal getStartingPrice()
@@ -125,6 +127,60 @@ class Bid {
   +LocalDateTime getSubmittedAt()
   +Bidder getBidder()
   -static BigDecimal requireNonNegative(BigDecimal value, String field)
+}
+
+class BidRecord {
+  <<record>>
+  +String lotId
+  +BigDecimal amount
+  +LocalDateTime submittedAt
+  +String bidderId
+  +String bidderName
+  +static BidRecord from(String lotId, Bid bid)
+}
+
+class IBidPersistenceService {
+  <<interface>>
+  +void clearBids()
+  +void saveBid(String lotId, Bid bid)
+  +List~BidRecord~ findAllBids()
+}
+
+class SqliteBidPersistenceService {
+  -Connection connection
+  +@Inject SqliteBidPersistenceService(Connection connection)
+  +void clearBids()
+  +void saveBid(String lotId, Bid bid)
+  +List~BidRecord~ findAllBids()
+  -void initializeSchema()
+}
+
+class SqliteModule {
+  #configure()
+  ~Connection provideConnection()
+}
+
+class BidPersistenceException {
+  +BidPersistenceException(String message, Throwable cause)
+}
+
+class HtmlReportException {
+  +HtmlReportException(String message, Throwable cause)
+}
+
+class LotFactory {
+  <<interface>>
+  +Lot createLot(@Assisted lotId, @Assisted description, @Assisted startingPrice)
+}
+
+class HtmlReportGenerator {
+  -IBidPersistenceService persistenceService
+  +HtmlReportGenerator(IBidPersistenceService persistenceService)
+  +void generate(Path reportPath)
+}
+
+class Main {
+  +static void main(String[] args)
 }
 
 class AcquiringService {
@@ -156,3 +212,16 @@ IAcquiringService ..> Bidder : charge
 Lot ..> Bidder : addBid
 Auction --> AuctionStatus : status
 Auction ..> Bid : placeBid, close
+SqliteModule ..> IBidPersistenceService : binds to implementation
+SqliteModule ..> SqliteBidPersistenceService : provides
+SqliteModule ..> LotFactory : installs assisted factory
+SqliteModule ..> Connection : provides shared SQLite connection
+SqliteBidPersistenceService ..|> IBidPersistenceService
+LotFactory ..> Lot : creates with assisted parameters
+Lot ..> IBidPersistenceService : saves before adding Bid
+SqliteBidPersistenceService ..> BidRecord : maps rows
+HtmlReportGenerator ..> IBidPersistenceService : reads saved bids
+Seller ..> LotFactory : manually injected constructor dependency
+Main ..> SqliteModule : creates injector
+Main ..> LotFactory : injector.getInstance
+Main ..> HtmlReportGenerator : generates static report

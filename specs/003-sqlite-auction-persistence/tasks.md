@@ -21,16 +21,16 @@
 
 **Мета**: створити стандартну структуру Maven і налаштувати середовище.
 
-- [ ] T001 [P] Створити `pom.xml` з артефактом `onlineauction`, Java release 21, залежностями Guice 7.0.0, `guice-assistedinject` 7.0.0, `sqlite-jdbc` 3.55.0.0 і JUnit Jupiter 6.1.3, а також версіями плагінів із `plan.md`; налаштувати точку входу `onlineauction.Main`.
-- [ ] T002 [P] Додати `target/` до `.gitignore`, зберігши наявні правила і не ігноруючи вихідні файли.
-- [ ] T003 [P] Перенести наявні Java-файли з `src/onlineauction/` до `src/main/java/onlineauction/`, не змінюючи назви класів і декларації пакетів.
+- [X] T001 [P] Створити `pom.xml` з артефактом `onlineauction`, Java release 21, залежностями Guice 7.0.0, `guice-assistedinject` 7.0.0, `sqlite-jdbc` 3.55.0.0 і JUnit Jupiter 6.1.3, а також версіями плагінів із `plan.md`; налаштувати точку входу `onlineauction.Main`.
+- [X] T002 [P] Додати `target/` до `.gitignore`, зберігши наявні правила і не ігноруючи вихідні файли.
+- [X] T003 [P] Перенести наявні Java-файли з `src/onlineauction/` до `src/main/java/onlineauction/`, не змінюючи назви класів і декларації пакетів.
 
 ## Фаза 2: Фундаментальні передумови
 
 **Мета**: зафіксувати поведінку прототипу до змін, що зачіпають сценарії.
 Ця фаза блокує всі історії користувача.
 
-- [ ] T004 Після T001 і T003 створити в `src/test/java/onlineauction/MainOutputCapture.java` спільний UTF-8 засіб із методом `captureMainStdout()` та точкою входу, який викликає `onlineauction.Main`; точка входу записує лише захоплений stdout у `src/test/resources/main-stdout-baseline.txt` і не виводить Maven-логи. До змін сценаріїв скомпілювати засіб через `mvn -q test-compile` і запустити через `mvn -q -Dexec.mainClass=onlineauction.MainOutputCapture -Dexec.classpathScope=test exec:java`.
+- [X] T004 Після T001 і T003 створити в `src/test/java/onlineauction/MainOutputCapture.java` спільний UTF-8 засіб із методом `captureMainStdout()` та точкою входу, який викликає `onlineauction.Main`; точка входу записує лише захоплений stdout у `src/test/resources/main-stdout-baseline.txt` і не виводить Maven-логи. До змін сценаріїв скомпілювати засіб через `mvn -q test-compile` і запустити без Maven-обгортки командою `java -cp "target\\test-classes;target\\classes" onlineauction.MainOutputCapture`.
 
 **Контрольна точка**: базова структура Maven готова, а вихідний stdout
 збережено до змін сценаріїв.
@@ -47,20 +47,20 @@
 
 ### Тести історії користувача 1
 
-- [ ] T005 [P] [US1] До реалізації сервісу додати JUnit-тести SQLite-циклу збереження, очищення між запусками, точного відновлення суми й часу та окремих рядків для однакових ставок у `src/test/java/onlineauction/SqliteBidPersistenceServiceTest.java`.
-- [ ] T006 [P] [US1] До зміни доменного класу додати JUnit-тести, що перевіряють збереження ставки лише після прийняття `Auction.placeBid`, виклик `Lot.addBid` і поведінку при помилці збереження у `src/test/java/onlineauction/LotPersistenceTest.java`.
+- [X] T005 [P] [US1] До реалізації сервісу додати JUnit-тести SQLite-циклу збереження, очищення між запусками, точного відновлення суми й часу та окремих рядків для однакових ставок у `src/test/java/onlineauction/SqliteBidPersistenceServiceTest.java`.
+- [X] T006 [P] [US1] До зміни доменного класу додати JUnit-тести, що перевіряють збереження ставки лише після прийняття `Auction.placeBid`, виклик `Lot.addBid` і поведінку при помилці збереження у `src/test/java/onlineauction/LotPersistenceTest.java`.
 
 ### Реалізація історії користувача 1
 
-- [ ] T007 [US1] Створити `src/main/java/onlineauction/BidRecord.java` з полями та перетворенням для ID лоту, суми, часу подання, ID учасника й імені учасника згідно з `data-model.md`.
-- [ ] T008 [US1] Створити `src/main/java/onlineauction/IBidPersistenceService.java` з операціями предметної області для очищення ставок, збереження ставки та читання збережених ставок.
-- [ ] T009 [US1] Створити `src/main/java/onlineauction/BidPersistenceException.java` для явного передавання помилок сервісу збереження до меж сценаріїв.
-- [ ] T010 [US1] Створити `src/main/java/onlineauction/SqliteBidPersistenceService.java`: створювати таблицю `bids`, очищувати попередні рядки, зберігати кожен `Bid` окремим рядком і читати їх за порядком `row_id`; розмістити весь SQL лише в цьому класі.
-- [ ] T011 [US1] Змінити `src/main/java/onlineauction/Lot.java`: додати `final`-поле `IBidPersistenceService`, конструктор `@Inject` з `@Assisted`-параметрами лоту та збереження прийнятої ставки перед додаванням її до колекції.
-- [ ] T012 [US1] Створити `src/main/java/onlineauction/LotFactory.java` з assisted-параметрами `lotId`, `description` і `startingPrice`, що відповідають конструктору `Lot`.
-- [ ] T013 [US1] Створити `src/main/java/onlineauction/SqliteModule.java`, який надає спільне JDBC-з’єднання з `target/onlineauction.db`, прив’язує `IBidPersistenceService` до `SqliteBidPersistenceService` та встановлює `FactoryModuleBuilder` для `LotFactory`.
-- [ ] T014 [US1] Змінити `src/main/java/onlineauction/Seller.java`, щоб продавець отримував `LotFactory` вручну через конструктор і використовував її в наявному `createLot(...)`, не змінюючи поведінку сценаріїв.
-- [ ] T015 [US1] Змінити `src/main/java/onlineauction/Main.java`: створити Guice `Injector`, отримати фабрику через `injector.getInstance(...)`, очистити старі рядки до сценаріїв і закривати JDBC-з’єднання через try-with-resources; на помилці з’єднання повідомити українською до stderr, не запускати блоки, видалити застарілий HTML і повернути ненульовий код; на помилці збереження продовжити незалежні блоки, зберегти успішні рядки, пропустити звіт, видалити застарілий HTML і повернути ненульовий код.
+- [X] T007 [US1] Створити `src/main/java/onlineauction/BidRecord.java` з полями та перетворенням для ID лоту, суми, часу подання, ID учасника й імені учасника згідно з `data-model.md`.
+- [X] T008 [US1] Створити `src/main/java/onlineauction/IBidPersistenceService.java` з операціями предметної області для очищення ставок, збереження ставки та читання збережених ставок.
+- [X] T009 [US1] Створити `src/main/java/onlineauction/BidPersistenceException.java` для явного передавання помилок сервісу збереження до меж сценаріїв.
+- [X] T010 [US1] Створити `src/main/java/onlineauction/SqliteBidPersistenceService.java`: створювати таблицю `bids`, очищувати попередні рядки, зберігати кожен `Bid` окремим рядком і читати їх за порядком `row_id`; розмістити весь SQL лише в цьому класі.
+- [X] T011 [US1] Змінити `src/main/java/onlineauction/Lot.java`: додати `final`-поле `IBidPersistenceService`, конструктор `@Inject` з `@Assisted`-параметрами лоту та збереження прийнятої ставки перед додаванням її до колекції.
+- [X] T012 [US1] Створити `src/main/java/onlineauction/LotFactory.java` з assisted-параметрами `lotId`, `description` і `startingPrice`, що відповідають конструктору `Lot`.
+- [X] T013 [US1] Створити `src/main/java/onlineauction/SqliteModule.java`, який надає спільне JDBC-з’єднання з `target/onlineauction.db`, прив’язує `IBidPersistenceService` до `SqliteBidPersistenceService` та встановлює `FactoryModuleBuilder` для `LotFactory`.
+- [X] T014 [US1] Змінити `src/main/java/onlineauction/Seller.java`, щоб продавець отримував `LotFactory` вручну через конструктор і використовував її в наявному `createLot(...)`, не змінюючи поведінку сценаріїв.
+- [X] T015 [US1] Змінити `src/main/java/onlineauction/Main.java`: створити Guice `Injector`, отримати фабрику через `injector.getInstance(...)`, очистити старі рядки до сценаріїв і закривати JDBC-з’єднання через try-with-resources; на помилці з’єднання повідомити українською до stderr, не запускати блоки, видалити застарілий HTML і повернути ненульовий код; на помилці збереження продовжити незалежні блоки, зберегти успішні рядки, пропустити звіт, видалити застарілий HTML і повернути ненульовий код.
 
 **Контрольна точка**: історія 1 незалежно зберігає прийняті ставки, залишає
 часткові записи після помилки та продовжує інші незалежні блоки демонстрації.
@@ -78,12 +78,12 @@
 
 ### Тести історії користувача 2
 
-- [ ] T016 [P] [US2] До генератора звіту додати JUnit-тести порожньої таблиці, точних заголовків і значень, UTF-8, екранування HTML та помилки запису у `src/test/java/onlineauction/HtmlReportGeneratorTest.java`.
+- [X] T016 [P] [US2] До генератора звіту додати JUnit-тести порожньої таблиці, точних заголовків і значень, UTF-8, екранування HTML та помилки запису у `src/test/java/onlineauction/HtmlReportGeneratorTest.java`.
 
 ### Реалізація історії користувача 2
 
-- [ ] T017 [US2] Створити `src/main/java/onlineauction/HtmlReportGenerator.java`, який читає лише через `IBidPersistenceService` і записує `target/auction-bids.html` у UTF-8 з колонками «Лот», «Сума ставки», «Час», «ID учасника», «Учасник», екрануючи динамічні значення.
-- [ ] T018 [US2] Доповнити `src/main/java/onlineauction/Main.java`: формувати звіт лише після успіху всіх сценаріїв; на помилках читання або запису HTML виводити українське повідомлення до stderr, завершуватися ненульовим кодом і видаляти неповний чи застарілий звіт.
+- [X] T017 [US2] Створити `src/main/java/onlineauction/HtmlReportGenerator.java`, який читає лише через `IBidPersistenceService` і записує `target/auction-bids.html` у UTF-8 з колонками «Лот», «Сума ставки», «Час», «ID учасника», «Учасник», екрануючи динамічні значення.
+- [X] T018 [US2] Доповнити `src/main/java/onlineauction/Main.java`: формувати звіт лише після успіху всіх сценаріїв; на помилках читання або запису HTML виводити українське повідомлення до stderr, завершуватися ненульовим кодом і видаляти неповний чи застарілий звіт.
 
 **Контрольна точка**: після успішного запуску звіт відображає всі актуальні
 рядки SQLite; за помилки чи порожнього сховища поведінка відповідає контракту.
@@ -102,13 +102,13 @@ UML показує Guice, прив’язки, фабрику й збереже�
 
 ### Тести історії користувача 3
 
-- [ ] T019 [P] [US3] Додати JUnit-регресійний тест у `src/test/java/onlineauction/MainOutputRegressionTest.java`, який використовує той самий `MainOutputCapture` з `src/test/java/onlineauction/MainOutputCapture.java` і порівнює лише UTF-8 stdout `onlineauction.Main` із `src/test/resources/main-stdout-baseline.txt`, без виводу Maven.
+- [X] T019 [P] [US3] Додати JUnit-регресійний тест у `src/test/java/onlineauction/MainOutputRegressionTest.java`, який використовує той самий `MainOutputCapture` з `src/test/java/onlineauction/MainOutputCapture.java` і порівнює лише UTF-8 stdout `onlineauction.Main` із `src/test/resources/main-stdout-baseline.txt`, без виводу Maven.
 
 ### Документація історії користувача 3
 
-- [ ] T020 [P] [US3] Оновити кореневий `README.md`: описати проєкт, перед командами Maven у блоці PowerShell навести `chcp 65001` і `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`, зберегти команди `mvn clean verify` і `mvn exec:java`, а також указати точні шляхи `target/onlineauction.db` і `target/auction-bids.html`.
-- [ ] T021 [P] [US3] Оновити `docs/class.mmd`, показавши композицію `Lot`–`Bid`, інтерфейс і SQLite-реалізацію сервісу, Guice-модуль і прив’язку, `@Inject`-конструктор із `final`-полем та assisted-фабрику.
-- [ ] T022 [P] [US3] Оновити `docs/sequence.mmd`, показавши створення модуля й `Injector`, отримання фабрики через `injector.getInstance(...)`, assisted-параметри, створення `Lot`, впровадження сервісу, запис і читання ставок та генерацію HTML.
+- [X] T020 [P] [US3] Оновити кореневий `README.md`: описати проєкт, перед командами Maven у блоці PowerShell навести `chcp 65001` і `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`, зберегти команди `mvn clean verify` і `mvn exec:java`, а також указати точні шляхи `target/onlineauction.db` і `target/auction-bids.html`.
+- [X] T021 [P] [US3] Оновити `docs/class.mmd`, показавши композицію `Lot`–`Bid`, інтерфейс і SQLite-реалізацію сервісу, Guice-модуль і прив’язку, `@Inject`-конструктор із `final`-полем та assisted-фабрику.
+- [X] T022 [P] [US3] Оновити `docs/sequence.mmd`, показавши створення модуля й `Injector`, отримання фабрики через `injector.getInstance(...)`, assisted-параметри, створення `Lot`, впровадження сервісу, запис і читання ставок та генерацію HTML.
 
 **Контрольна точка**: чиста копія проєкту збирається й запускається за README,
 наскрізні сценарії та документи відповідають специфікації.
@@ -117,7 +117,7 @@ UML показує Guice, прив’язки, фабрику й збереже�
 
 **Мета**: перевірити результат за планом і контрактом.
 
-- [ ] T023 Виконати `mvn clean verify` і `mvn exec:java` згідно з `specs/003-sqlite-auction-persistence/quickstart.md`; вручну пройти quickstart для SC-004 без окремого вимірювання часу, а також перевірити stdout, код завершення, точні шляхи `target/onlineauction.db` і `target/auction-bids.html` та процедури відтворення помилок з’єднання, збереження, читання й запису HTML.
+- [X] T023 Виконати `mvn clean verify` і `mvn exec:java` згідно з `specs/003-sqlite-auction-persistence/quickstart.md`; вручну пройти quickstart для SC-004 без окремого вимірювання часу, а також перевірити stdout, код завершення, точні шляхи `target/onlineauction.db` і `target/auction-bids.html` та процедури відтворення помилок з’єднання, збереження, читання й запису HTML.
 
 ## Залежності та порядок виконання
 
