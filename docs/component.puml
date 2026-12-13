@@ -4,7 +4,7 @@ skinparam componentStyle rectangle
 
 actor User as user
 node "Вебсервер\nlocalhost:8080" as webNode
-database "SQLite\nтаблиця bids" as database
+database "SQLite\nтаблиця bids" as sqliteDb
 
 package "view" {
   component "index.html / script.js / style.css" as webPage
@@ -13,7 +13,7 @@ package "view" {
 }
 
 package "controller" {
-  component "OnlineAuctionController" as controller
+  component "OnlineAuctionController" as auctionController
 }
 
 package "model" {
@@ -40,16 +40,16 @@ webPage --> webNode : HTTP + JSON
 webNode --> javalinWebServer : маршрути та статичні файли
 javalinWebServer ..|> webServer
 javalinWebServer ..> startupException : wraps bind failures
-javalinWebServer --> controller : передає запит
-controller --> lot : читає / змінює
-controller --> webView : передає результат моделі
+javalinWebServer --> auctionController : передає запит
+auctionController --> lot : читає / змінює
+auctionController --> webView : передає результат моделі
 webView --> webResponse : готує код і тіло
 lot *-- bid : композиція
 bid --> bidder : учасник ставки
 lot --> bidPersistence : збереження та читання
 sqliteService ..|> bidPersistence
 sqliteService --> connection : SQL statements
-connection --> database : SQLite JDBC
+connection --> sqliteDb : SQLite JDBC
 main --> webServer : запускає на 8080
 main --> lotFactory : створює початковий Lot
 lotFactory --> lot : Google Guice AssistedInject
@@ -60,7 +60,7 @@ guiceModule ..> javalinWebServer : Singleton
 guiceModule ..> lotFactory : FactoryModuleBuilder
 guiceModule ..> connection : @Provides Singleton
 main --> guiceModule : створює Injector
-controller ..> operationResult : обробляє результат моделі
+auctionController ..> operationResult : обробляє результат моделі
 lot ..> operationResult : повертає результат
 
 note right of javalinWebServer
