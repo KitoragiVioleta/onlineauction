@@ -91,5 +91,20 @@ class LotPersistenceTest {
         public List<BidRecord> findAllBids() {
             return List.copyOf(savedBids);
         }
+
+        @Override
+        public boolean bidIdExists(String bidId) {
+            return savedBids.stream().anyMatch(bid -> bid.bidId().equals(bidId));
+        }
+
+        @Override
+        public boolean updateBid(String bidId, BigDecimal amount, String bidderId, String bidderName) {
+            return false;
+        }
+
+        @Override
+        public boolean deleteBid(String bidId) {
+            return false;
+        }
     }
 }

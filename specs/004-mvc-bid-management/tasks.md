@@ -19,7 +19,7 @@
 
 **Мета**: додати потрібні бібліотеки до наявного Maven-проєкту.
 
-- [ ] T001 Зафіксувати у `pom.xml` Javalin `6.7.0`, `jackson-databind` `2.23.1`, `slf4j-api` і `slf4j-simple` `2.0.20`, зберігши поточні Guice, SQLite JDBC, JUnit та Maven-плагіни.
+- [X] T001 Зафіксувати у `pom.xml` Javalin `6.7.0`, `jackson-databind` `2.23.1`, `slf4j-api` і `slf4j-simple` `2.0.20`, зберігши поточні Guice, SQLite JDBC, JUnit та Maven-плагіни.
 
 ---
 
@@ -28,9 +28,9 @@
 **Мета**: підготувати ідентифікатор ставки, сховище та типізований результат,
 які потрібні всім історіям.
 
-- [ ] T002 Додати незмінний `bidId` до `Bid` і `BidRecord` у `src/main/java/onlineauction/Bid.java` та `src/main/java/onlineauction/BidRecord.java`; оновити створення й перетворення записів, не розкриваючи `row_id`.
-- [ ] T003 Розширити `IBidPersistenceService` і `SqliteBidPersistenceService` у `src/main/java/onlineauction/IBidPersistenceService.java` та `src/main/java/onlineauction/SqliteBidPersistenceService.java`: додати `bid_id` до наявної таблиці, видалити legacy-рядки без ID, забезпечити унікальність і методи читання/додавання/оновлення/видалення; не створювати таблиць і зберегти `clearBids()` для наявних тестів у `src/test/java/onlineauction/SqliteBidPersistenceServiceTest.java`.
-- [ ] T004 [P] Створити `src/main/java/onlineauction/BidOperationResult.java` як типізований результат успіху/відмови з українським повідомленням і причинами валідації, відсутності, забороненої зміни та помилки сховища; не додавати до нього HTTP-коди.
+- [X] T002 Додати незмінний `bidId` до `Bid` і `BidRecord` у `src/main/java/onlineauction/Bid.java` та `src/main/java/onlineauction/BidRecord.java`; оновити створення й перетворення записів, не розкриваючи `row_id`.
+- [X] T003 Розширити `IBidPersistenceService` і `SqliteBidPersistenceService` у `src/main/java/onlineauction/IBidPersistenceService.java` та `src/main/java/onlineauction/SqliteBidPersistenceService.java`: додати `bid_id` до наявної таблиці, видалити legacy-рядки без ID, забезпечити унікальність і методи читання/додавання/оновлення/видалення; не створювати таблиць і зберегти `clearBids()` для наявних тестів у `src/test/java/onlineauction/SqliteBidPersistenceServiceTest.java`.
+- [X] T004 [P] Створити `src/main/java/onlineauction/BidOperationResult.java` як типізований результат успіху/відмови з українським повідомленням і причинами валідації, відсутності, забороненої зміни та помилки сховища; не додавати до нього HTTP-коди.
 
 **Контрольна точка**: сервіс працює з `bidId` у тій самій таблиці, а результат
 моделі не залежить від HTTP.
@@ -45,13 +45,13 @@
 та заповненою SQLite-базою; отримати JSON зі всіма п'ятьма полями та перевірити
 рядок «Ставок ще немає» у вебсторінці.
 
-- [ ] T005 [P] [US1] Додати в `src/main/java/onlineauction/Lot.java` завантаження збережених ставок для поточного `lotId` і модельний метод читання, що повертає список без створення демонстраційних записів.
-- [ ] T006 [P] [US1] Створити `src/main/java/onlineauction/OnlineAuctionWebView.java` та `src/main/java/onlineauction/OnlineAuctionWebResponse.java`; підготувати для читання HTTP 200 і DTO ставок із `bidId`, `amount`, ISO-8601 `submittedAt`, `bidderId`, `bidderName`, не використовуючи типи Javalin.
-- [ ] T007 [US1] Створити `src/main/java/onlineauction/OnlineAuctionController.java` з конструктором для `Lot` і `OnlineAuctionWebView` та методом читання, який передає результат моделі вигляду й повертає підготовлену відповідь.
-- [ ] T008 [US1] Створити `src/main/java/onlineauction/WebServer.java` і `src/main/java/onlineauction/JavalinWebServer.java`; оголосити GET `/api/onlineauction`, налаштувати JSON через Jackson та віддачу classpath-ресурсів `/public` у корені.
-- [ ] T009 [P] [US1] Створити `src/main/resources/public/index.html` і `src/main/resources/public/style.css` з таблицею ставок, заголовками, областю повідомлень і стилем «Офіційний» за палітрою `plan.md`.
-- [ ] T010 [P] [US1] Створити `src/main/resources/public/script.js`, який виконує GET `/api/onlineauction`, показує список або рядок «Ставок ще немає» та виводить серверні значення як текст, без валідації даних.
-- [ ] T011 [US1] Додати перевірки читання й роздавання статичних ресурсів у `src/test/java/onlineauction/OnlineAuctionReadWebTest.java`; перевірити порожню/заповнену базу, JSON-поля та HTTP 200.
+- [X] T005 [P] [US1] Додати в `src/main/java/onlineauction/Lot.java` завантаження збережених ставок для поточного `lotId` і модельний метод читання, що повертає список без створення демонстраційних записів.
+- [X] T006 [P] [US1] Створити `src/main/java/onlineauction/OnlineAuctionWebView.java` та `src/main/java/onlineauction/OnlineAuctionWebResponse.java`; підготувати для читання HTTP 200 і DTO ставок із `bidId`, `amount`, ISO-8601 `submittedAt`, `bidderId`, `bidderName`, не використовуючи типи Javalin.
+- [X] T007 [US1] Створити `src/main/java/onlineauction/OnlineAuctionController.java` з конструктором для `Lot` і `OnlineAuctionWebView` та методом читання, який передає результат моделі вигляду й повертає підготовлену відповідь.
+- [X] T008 [US1] Створити `src/main/java/onlineauction/WebServer.java` і `src/main/java/onlineauction/JavalinWebServer.java`; оголосити GET `/api/onlineauction`, налаштувати JSON через Jackson та віддачу classpath-ресурсів `/public` у корені.
+- [X] T009 [P] [US1] Створити `src/main/resources/public/index.html` і `src/main/resources/public/style.css` з таблицею ставок, заголовками, областю повідомлень і стилем «Офіційний» за палітрою `plan.md`.
+- [X] T010 [P] [US1] Створити `src/main/resources/public/script.js`, який виконує GET `/api/onlineauction`, показує список або рядок «Ставок ще немає» та виводить серверні значення як текст, без валідації даних.
+- [X] T011 [US1] Додати перевірки читання й роздавання статичних ресурсів у `src/test/java/onlineauction/OnlineAuctionReadWebTest.java`; перевірити порожню/заповнену базу, JSON-поля та HTTP 200.
 
 **Контрольна точка**: список читається зі сховища та відображається без
 демонстраційних даних.
@@ -66,12 +66,12 @@
 `bidId` і серверний час, повертає HTTP 201 та оновлює список; невалідні й
 повторні значення повертають українську відмову без зміни даних.
 
-- [ ] T012 [P] [US2] Реалізувати в `src/main/java/onlineauction/Lot.java` додавання ставки: перевірити обов'язкові поля, додатну суму не нижче `100.00` і унікальність `bidId`, створити `submittedAt` на сервері та змінювати колекцію лише після успішного збереження.
-- [ ] T013 [P] [US2] Розширити `src/main/java/onlineauction/OnlineAuctionWebView.java` мапуванням успіху додавання в HTTP 201, невалідних даних у 400 і помилки сховища в 500 з українським `message`.
-- [ ] T014 [US2] Додати до `src/main/java/onlineauction/OnlineAuctionController.java` метод додавання, який отримує `bidId`, `amount`, `bidderId`, `bidderName`, створює потрібні модельні об'єкти та делегує перевірку `Lot`.
-- [ ] T015 [US2] Додати в `src/main/java/onlineauction/JavalinWebServer.java` маршрут POST `/api/onlineauction`; перетворювати JSON на DTO і передавати значення контролеру, не перевіряючи бізнес-правила.
-- [ ] T016 [P] [US2] Додати форму до `src/main/resources/public/index.html` і обробку POST у `src/main/resources/public/script.js`; показувати повідомлення відповіді, не перевіряти введення в клієнті та після запиту перечитувати список.
-- [ ] T017 [US2] Додати тести додавання в `src/test/java/onlineauction/OnlineAuctionAddBidTest.java` для успіху, серверного часу, повторного ID, порожніх полів і суми нижче стартової ціни; перевірити, що відмови не змінюють SQLite та `Lot`.
+- [X] T012 [P] [US2] Реалізувати в `src/main/java/onlineauction/Lot.java` додавання ставки: перевірити обов'язкові поля, додатну суму не нижче `100.00` і унікальність `bidId`, створити `submittedAt` на сервері та змінювати колекцію лише після успішного збереження.
+- [X] T013 [P] [US2] Розширити `src/main/java/onlineauction/OnlineAuctionWebView.java` мапуванням успіху додавання в HTTP 201, невалідних даних у 400 і помилки сховища в 500 з українським `message`.
+- [X] T014 [US2] Додати до `src/main/java/onlineauction/OnlineAuctionController.java` метод додавання, який отримує `bidId`, `amount`, `bidderId`, `bidderName`, створює потрібні модельні об'єкти та делегує перевірку `Lot`.
+- [X] T015 [US2] Додати в `src/main/java/onlineauction/JavalinWebServer.java` маршрут POST `/api/onlineauction`; перетворювати JSON на DTO і передавати значення контролеру, не перевіряючи бізнес-правила.
+- [X] T016 [P] [US2] Додати форму до `src/main/resources/public/index.html` і обробку POST у `src/main/resources/public/script.js`; показувати повідомлення відповіді, не перевіряти введення в клієнті та після запиту перечитувати список.
+- [X] T017 [US2] Додати тести додавання в `src/test/java/onlineauction/OnlineAuctionAddBidTest.java` для успіху, серверного часу, повторного ID, порожніх полів і суми нижче стартової ціни; перевірити, що відмови не змінюють SQLite та `Lot`.
 
 **Контрольна точка**: додавання виконується лише після модельної перевірки, а
 відмова не залишає часткового стану.
@@ -86,12 +86,12 @@
 відмови для відсутнього ID та найвищої ставки, незмінність ID/часу і
 узгодженість SQLite з `Lot`.
 
-- [ ] T018 [P] [US3] Реалізувати у `src/main/java/onlineauction/Lot.java` виправлення суми й даних учасника та видалення за `bidId`; повертати відмову для відсутньої/найвищої ставки, зберігати незмінними `bidId` і `submittedAt`, оновлювати колекцію лише після успіху сховища.
-- [ ] T019 [P] [US3] Розширити `src/main/java/onlineauction/OnlineAuctionWebView.java` відповідями HTTP 200, 400, 404, 409 і 500 для виправлення та видалення з українськими повідомленнями.
-- [ ] T020 [US3] Додати до `src/main/java/onlineauction/OnlineAuctionController.java` методи виправлення й видалення, які приймають `bidId` зі шляху, передають дозволені поля `Lot` та делегують результати вигляду.
-- [ ] T021 [US3] Додати у `src/main/java/onlineauction/JavalinWebServer.java` PUT і DELETE `/api/onlineauction/{id}`; PUT приймає лише `amount`, `bidderId`, `bidderName`, а обидва маршрути передають результати контролера у JSON-відповідь.
-- [ ] T022 [P] [US3] Додати до `src/main/resources/public/script.js` кнопки дій для рядків, заповнення форми виправлення та DELETE; показувати повідомлення сервера й після кожного запиту перечитувати список, не змінюючи таблицю при відмові.
-- [ ] T023 [US3] Додати тести виправлення та видалення у `src/test/java/onlineauction/OnlineAuctionEditDeleteTest.java`; перевірити коди 200/400/404/409, захист найвищої ставки, незмінність ID/часу й відсутність часткових змін.
+- [X] T018 [P] [US3] Реалізувати у `src/main/java/onlineauction/Lot.java` виправлення суми й даних учасника та видалення за `bidId`; повертати відмову для відсутньої/найвищої ставки, зберігати незмінними `bidId` і `submittedAt`, оновлювати колекцію лише після успіху сховища.
+- [X] T019 [P] [US3] Розширити `src/main/java/onlineauction/OnlineAuctionWebView.java` відповідями HTTP 200, 400, 404, 409 і 500 для виправлення та видалення з українськими повідомленнями.
+- [X] T020 [US3] Додати до `src/main/java/onlineauction/OnlineAuctionController.java` методи виправлення й видалення, які приймають `bidId` зі шляху, передають дозволені поля `Lot` та делегують результати вигляду.
+- [X] T021 [US3] Додати у `src/main/java/onlineauction/JavalinWebServer.java` PUT і DELETE `/api/onlineauction/{id}`; PUT приймає лише `amount`, `bidderId`, `bidderName`, а обидва маршрути передають результати контролера у JSON-відповідь.
+- [X] T022 [P] [US3] Додати до `src/main/resources/public/script.js` кнопки дій для рядків, заповнення форми виправлення та DELETE; показувати повідомлення сервера й після кожного запиту перечитувати список, не змінюючи таблицю при відмові.
+- [X] T023 [US3] Додати тести виправлення та видалення у `src/test/java/onlineauction/OnlineAuctionEditDeleteTest.java`; перевірити коди 200/400/404/409, захист найвищої ставки, незмінність ID/часу й відсутність часткових змін.
 
 **Контрольна точка**: CRUD завершений; заборонені та відсутні об'єкти
 пояснюються українською без зміни сховища.
@@ -107,11 +107,11 @@
 `http://localhost:8080/`; при зайнятому порту процес завершується з ненульовим
 кодом і не змінює дані.
 
-- [ ] T024 [US4] Доповнити `src/main/java/onlineauction/SqliteModule.java` прив'язкою `WebServer` до `JavalinWebServer` у `Singleton`, зберігши persistence-прив'язку, `Connection` через `@Provides` у `Singleton` і `LotFactory` через `FactoryModuleBuilder`; не прив'язувати `Lot`, контролер або вигляд.
-- [ ] T025 [US4] Переробити `src/main/java/onlineauction/Main.java`: до ініціалізації SQLite перевірити доступність `localhost:8080`, отримати `Lot` через `LotFactory`, вручну створити вигляд і контролер, отримати `WebServer` з Injector та запустити його; прибрати консольні сценарії, очищення ставок і генерацію звіту, видаливши `src/main/java/onlineauction/HtmlReportGenerator.java` та `src/main/java/onlineauction/HtmlReportException.java`.
-- [ ] T026 [US4] Додати процесну перевірку запуску в `src/test/java/onlineauction/MainStartupTest.java`: успішний запуск не виконує сценарії задачі 003, а зайнятий порт дає українське повідомлення, ненульовий код завершення й зберігає вміст ізольованої SQLite-бази; замінити застарілі очікування `src/test/java/onlineauction/MainOutputRegressionTest.java` та прибрати непотрібні `src/test/java/onlineauction/MainOutputCapture.java`, `src/test/java/onlineauction/HtmlReportGeneratorTest.java` і `src/test/resources/main-stdout-baseline.txt`.
-- [ ] T027 [P] [US4] Оновити `README.md`: описати модель, вигляд і контролер, Maven-команди, адресу сторінки, маршрути, правила перевірки та стиль «Офіційний».
-- [ ] T028 [P] [US4] Оновити `docs/class.mmd`, `docs/sequence.mmd` і створити `docs/component.puml`; відобразити `model`, `view`, `controller`, `infrastructure`, усі нові класи та потоки читання/зміни від вебсторінки до SQLite.
+- [X] T024 [US4] Доповнити `src/main/java/onlineauction/SqliteModule.java` прив'язкою `WebServer` до `JavalinWebServer` у `Singleton`, зберігши persistence-прив'язку, `Connection` через `@Provides` у `Singleton` і `LotFactory` через `FactoryModuleBuilder`; не прив'язувати `Lot`, контролер або вигляд.
+- [X] T025 [US4] Переробити `src/main/java/onlineauction/Main.java`: до ініціалізації SQLite перевірити доступність `localhost:8080`, отримати `Lot` через `LotFactory`, вручну створити вигляд і контролер, отримати `WebServer` з Injector та запустити його; прибрати консольні сценарії, очищення ставок і генерацію звіту, видаливши `src/main/java/onlineauction/HtmlReportGenerator.java` та `src/main/java/onlineauction/HtmlReportException.java`.
+- [X] T026 [US4] Додати процесну перевірку запуску в `src/test/java/onlineauction/MainStartupTest.java`: успішний запуск не виконує сценарії задачі 003, а зайнятий порт дає українське повідомлення, ненульовий код завершення й зберігає вміст ізольованої SQLite-бази; замінити застарілі очікування `src/test/java/onlineauction/MainOutputRegressionTest.java` та прибрати непотрібні `src/test/java/onlineauction/MainOutputCapture.java`, `src/test/java/onlineauction/HtmlReportGeneratorTest.java` і `src/test/resources/main-stdout-baseline.txt`.
+- [X] T027 [P] [US4] Оновити `README.md`: описати модель, вигляд і контролер, Maven-команди, адресу сторінки, маршрути, правила перевірки та стиль «Офіційний».
+- [X] T028 [P] [US4] Оновити `docs/class.mmd`, `docs/sequence.mmd` і створити `docs/component.puml`; відобразити `model`, `view`, `controller`, `infrastructure`, усі нові класи та потоки читання/зміни від вебсторінки до SQLite.
 
 **Контрольна точка**: повний сценарій доступний через браузер; портова
 помилка обробляється до змін у базі.
@@ -122,7 +122,7 @@
 
 **Мета**: підтвердити наскрізну відповідність плану й контракту.
 
-- [ ] T029 Запустити `mvn clean verify` і перевірити всі сценарії з `specs/004-mvc-bid-management/quickstart.md`, включно з CRUD-маршрутами, статичними файлами, повідомленнями, порожнім списком і зайнятим портом.
+- [X] T029 Запустити `mvn clean verify` і перевірити всі сценарії з `specs/004-mvc-bid-management/quickstart.md`, включно з CRUD-маршрутами, статичними файлами, повідомленнями, порожнім списком і зайнятим портом.
 
 ---
 

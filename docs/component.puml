@@ -1,0 +1,73 @@
+@startuml
+left to right direction
+skinparam componentStyle rectangle
+
+actor User as user
+node "Вебсервер\nlocalhost:8080" as webNode
+database "SQLite\nтаблиця bids" as database
+
+package "view" {
+  component "index.html / script.js / style.css" as webPage
+  component "OnlineAuctionWebView" as webView
+  component "OnlineAuctionWebResponse" as webResponse
+}
+
+package "controller" {
+  component "OnlineAuctionController" as controller
+}
+
+package "model" {
+  component "Lot" as lot
+  component "Bid" as bid
+  component "Bidder" as bidder
+  component "BidOperationResult" as operationResult
+  interface "IBidPersistenceService" as bidPersistence
+}
+
+package "infrastructure" {
+  interface "WebServer" as webServer
+  component "JavalinWebServer" as javalinWebServer
+  component "WebServerStartupException" as startupException
+  component "SqliteBidPersistenceService" as sqliteService
+  component "SqliteModule" as guiceModule
+  component "LotFactory" as lotFactory
+  component "Main" as main
+  component "java.sql.Connection" as connection
+}
+
+user --> webPage : використовує сторінку
+webPage --> webNode : HTTP + JSON
+webNode --> javalinWebServer : маршрути та статичні файли
+javalinWebServer ..|> webServer
+javalinWebServer ..> startupException : wraps bind failures
+javalinWebServer --> controller : передає запит
+controller --> lot : читає / змінює
+controller --> webView : передає результат моделі
+webView --> webResponse : готує код і тіло
+lot *-- bid : композиція
+bid --> bidder : учасник ставки
+lot --> bidPersistence : збереження та читання
+sqliteService ..|> bidPersistence
+sqliteService --> connection : SQL statements
+connection --> database : SQLite JDBC
+main --> webServer : запускає на 8080
+main --> lotFactory : створює початковий Lot
+lotFactory --> lot : Google Guice AssistedInject
+guiceModule ..> bidPersistence : прив'язує до реалізації
+guiceModule ..> sqliteService : Singleton
+guiceModule ..> webServer : прив'язує до реалізації
+guiceModule ..> javalinWebServer : Singleton
+guiceModule ..> lotFactory : FactoryModuleBuilder
+guiceModule ..> connection : @Provides Singleton
+main --> guiceModule : створює Injector
+controller ..> operationResult : обробляє результат моделі
+lot ..> operationResult : повертає результат
+
+note right of javalinWebServer
+Єдиний клас, залежний від Javalin і Jackson.
+end note
+note bottom of sqliteService
+Усі SQL-запити й міграція таблиці bids
+залишаються в реалізації сервісу.
+end note
+@enduml

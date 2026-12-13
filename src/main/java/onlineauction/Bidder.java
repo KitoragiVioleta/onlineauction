@@ -14,6 +14,14 @@ public final class Bidder extends AuctionParticipant implements ITradingRules {
         super(participantId, displayName);
     }
 
+    private Bidder(String participantId, String displayName, boolean validate) {
+        super(participantId, displayName, validate);
+    }
+
+    static Bidder request(String participantId, String displayName) {
+        return new Bidder(participantId, displayName, false);
+    }
+
     @Override
     public String getRole() {
         return "Учасник торгів";

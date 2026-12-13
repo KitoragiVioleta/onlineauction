@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Онлайн-аукціон — ставки</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/script.js" defer></script>
+</head>
+<body>
+<main class="page">
+    <header class="page-header">
+        <h1>Онлайн-аукціон</h1>
+        <p>Перегляд і керування ставками лоту «Вінтажний годинник»</p>
+    </header>
+
+    <section aria-labelledby="message-heading">
+        <h2 id="message-heading" class="visually-hidden">Повідомлення сервера</h2>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="form-heading">
+        <h2 id="form-heading">Додати ставку</h2>
+        <form id="bid-form">
+            <label for="bid-id">Ідентифікатор ставки</label>
+            <input id="bid-id" name="bidId" type="text" autocomplete="off">
+
+            <label for="amount">Сума</label>
+            <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off">
+
+            <label for="bidder-id">Ідентифікатор учасника</label>
+            <input id="bidder-id" name="bidderId" type="text" autocomplete="off">
+
+            <label for="bidder-name">Ім’я учасника</label>
+            <input id="bidder-name" name="bidderName" type="text" autocomplete="off">
+
+            <div class="form-actions">
+                <button id="submit-button" class="button" type="submit">Додати ставку</button>
+                <button id="cancel-edit" class="button secondary" type="button" hidden>Скасувати виправлення</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel" aria-labelledby="bids-heading">
+        <h2 id="bids-heading">Збережені ставки</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">ID ставки</th>
+                    <th scope="col">Сума</th>
+                    <th scope="col">Час подання</th>
+                    <th scope="col">ID учасника</th>
+                    <th scope="col">Ім’я учасника</th>
+                    <th scope="col">Дії</th>
+                </tr>
+                </thead>
+                <tbody id="bid-rows"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

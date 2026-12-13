@@ -8,8 +8,14 @@ public abstract class AuctionParticipant {
     private final String displayName;
 
     protected AuctionParticipant(String participantId, String displayName) {
-        this.participantId = requireText(participantId, "Ідентифікатор учасника");
-        this.displayName = requireText(displayName, "Ім'я учасника");
+        this(participantId, displayName, true);
+    }
+
+    protected AuctionParticipant(String participantId, String displayName, boolean validate) {
+        this.participantId = validate
+                ? requireText(participantId, "Ідентифікатор учасника") : participantId;
+        this.displayName = validate
+                ? requireText(displayName, "Ім'я учасника") : displayName;
     }
 
     public String getParticipantId() {

@@ -1,165 +1,147 @@
 sequenceDiagram
-  participant Main
-  participant Guice
-  participant SqliteModule
-  participant Injector
-  participant Connection
-  participant Storage as SqliteBidPersistenceService (IBidPersistenceService)
-  participant LotFactory
-  actor Seller
-  actor Moderator
-  actor Bidder
-  participant Auction
-  participant Lot
-  participant Bid
-  participant IAcquiringService
-  participant HtmlReportGenerator
+  actor User as Користувач
+  box view
+    participant Page as index.html / script.js
+    participant WebView as OnlineAuctionWebView
+    participant Response as OnlineAuctionWebResponse
+  end
+  box controller
+    participant Controller as OnlineAuctionController
+  end
+  box model
+    participant Lot
+    participant Persistence as IBidPersistenceService
+    participant Bid as Bid / Bidder
+  end
+  box infrastructure
+    participant WebServer as JavalinWebServer
+    participant Sqlite as SqliteBidPersistenceService
+    participant Connection as SQLite Connection
+    participant Database as таблиця bids
+    participant Guice as Google Guice / SqliteModule
+    participant LotFactory
+    participant Main
+  end
 
-  Main->>SqliteModule: new SqliteModule()
-  Main->>Guice: createInjector(sqliteModule)
-  Guice->>SqliteModule: configure()
-  SqliteModule->>Guice: bind(IBidPersistenceService.class).to(SqliteBidPersistenceService.class).in(SINGLETON)
-  SqliteModule->>Guice: install(new FactoryModuleBuilder().build(LotFactory.class))
-  Guice-->>Main: injector
-  Main->>Injector: getInstance(Connection.class)
-  Injector->>SqliteModule: provideConnection()
-  SqliteModule->>Connection: DriverManager.getConnection(jdbc:sqlite:target/onlineauction.db)
-  SqliteModule-->>Injector: connection (@Singleton)
-  Injector-->>Main: connection
-  Main->>Injector: getInstance(IBidPersistenceService.class)
-  Injector->>Storage: @Inject SqliteBidPersistenceService(connection)
-  Storage->>Connection: CREATE TABLE IF NOT EXISTS bids
-  Injector-->>Main: persistenceService (singleton)
-  Main->>Storage: clearBids()
-  Storage->>Connection: DELETE FROM bids
-  Main->>Injector: getInstance(LotFactory.class)
-  Injector-->>Main: lotFactory
-  Main->>Seller: new Seller(participantId, displayName, lotFactory)
-  Seller->>Seller: createLot(lotId, description, startingPrice)
-  Seller->>LotFactory: createLot(lotId, description, startingPrice)
-  LotFactory->>Injector: отримати IBidPersistenceService
-  Injector-->>LotFactory: persistenceService (singleton)
-  LotFactory->>Lot: @Inject Lot(@Assisted lotId, @Assisted description, @Assisted startingPrice, persistenceService)
-  Note over Lot: final bidPersistenceService (Constructor Injection)
-  LotFactory-->>Seller: lot
-  Seller->>Seller: createAuction(auctionId, lot, startTime, endTime, minimumIncrement, acquiringService)
-  Seller->>Seller: canPerform(lot)
-  Seller->>Auction: Auction(auctionId, lot, startTime, endTime, minimumIncrement, acquiringService)
-  Note over Auction,IAcquiringService: наявна залежність еквайрингу впроваджується вручну через конструктор
-  Seller->>Auction: getLot()
-  Seller->>Seller: canPerform(lot)
-  Seller->>Auction: submitForModeration()
-  Note over Auction: статус = На модерації
-  alt Лот схвалено
-    Moderator->>Auction: getLot()
-    Moderator->>Moderator: canPerform(lot)
-    Moderator->>Auction: approve()
-    Note over Auction: статус = Активні торги
-    Bidder->>Auction: getLot()
-    Bidder->>Bidder: canPerform(lot)
-    Bidder->>Auction: placeBid(bidder, amount, submittedAt)
-    alt Стан активний і час у межах
-      Auction->>Lot: getBids()
-      Lot-->>Auction: bids
-      opt Є прийняті ставки
-        Auction->>Lot: getHighestBid()
-        Lot-->>Auction: highestBid
-      end
-      alt Сума достатня
-        Auction->>Lot: addBid(amount, submittedAt, bidder)
-        Lot->>Bid: Bid(amount, submittedAt, bidder)
-        Lot->>Storage: saveBid(lotId, bid)
-        Storage->>Connection: INSERT INTO bids (lot_id, amount, submitted_at, bidder_id, bidder_name)
-        Lot-->>Auction: accepted Bid
-        Auction->>Bidder: recordBid(bid)
-        Auction-->>Bidder: ставка прийнята
-      else Сума замала
-        Auction-->>Bidder: ставка відхилена
-      end
-    else Аукціон неактивний або час поза межами
-      Auction-->>Bidder: ставка відхилена
-    end
-    Note over Auction,Lot: За однакової суми перемагає раніша прийнята ставка
-    Note over Auction: після завершення часу торгів (ініціює система)
-    Auction->>Auction: close()
-    Auction->>Lot: getHighestBid()
-    Lot-->>Auction: highestBid
-    alt Є прийняті ставки після завершення часу
-      Auction->>Auction: determineWinner()
-      Auction->>Lot: getHighestBid()
-      Lot-->>Auction: highestBid
-      Auction->>Auction: finalPrice = highestBid.amount
-      Note over Auction: статус = Завершено з переможцем
-      Auction-)Seller: результат торгів
-      Auction-)Bidder: перемога і підсумкова ціна
-      Auction->>IAcquiringService: charge(winner, finalPrice)
-      IAcquiringService-->>Auction: simulated charge
-    else Немає ставок
-      Note over Auction: статус = Завершено без переможця
-    end
-  else Лот відхилено
-    Moderator->>Auction: getLot()
-    Moderator->>Moderator: canPerform(lot)
-    Moderator->>Auction: reject(reason)
-    Note over Auction: статус = Відхилено
-    Seller->>Auction: getLot()
-    Seller->>Seller: canPerform(lot)
-    Seller->>Auction: submitForModeration()
-    Note over Auction: статус = На модерації
+  Main->>Main: перевірити доступність localhost:8080
+  alt Порт зайнятий
+    Main-->>User: українське повідомлення, ненульове завершення
+    Note over Main,Database: Injector і SQLite не ініціалізуються, дані не змінюються
+  else Порт доступний
+    Main->>Guice: створити Injector
+    Main->>Guice: отримати LotFactory
+    Guice-->>Main: LotFactory
+    Main->>LotFactory: createLot(lot-1, опис, 100.00)
+    LotFactory->>Lot: створити Lot з IBidPersistenceService
+    Lot->>Persistence: findAllBids()
+    Persistence->>Sqlite: findAllBids()
+    Sqlite->>Connection: SELECT bid_id, lot_id, amount, submitted_at, bidder_id, bidder_name
+    Connection->>Database: прочитати ставки
+    Database-->>Connection: рядки таблиці
+    Connection-->>Sqlite: результати
+    Sqlite-->>Persistence: BidRecord[]
+    Persistence-->>Lot: збережені ставки
+    LotFactory-->>Main: Lot
+    Main->>WebView: створити OnlineAuctionWebView
+    Main->>Controller: new OnlineAuctionController(Lot, WebView)
+    Main->>Guice: отримати WebServer
+    Guice-->>Main: WebServer
+    Main->>WebServer: start(controller, 8080)
   end
-  opt Ставка після завершення
-    Bidder->>Auction: getLot()
-    Bidder->>Bidder: canPerform(lot)
-    Bidder->>Auction: placeBid(bidder, amount, submittedAt)
-    Auction-->>Bidder: відхилення через стан, кількість ставок не змінилась
+
+  == Читання ==
+  User->>Page: відкрити http://localhost:8080/
+  Page->>WebServer: GET /api/onlineauction
+  WebServer->>Controller: readBids()
+  Controller->>Lot: readBids()
+  Lot->>Persistence: findAllBids()
+  Persistence->>Sqlite: findAllBids()
+  Sqlite->>Connection: SELECT ... FROM bids
+  Connection->>Database: прочитати записи
+  Database-->>Connection: рядки ставок
+  Connection-->>Sqlite: результати
+  Sqlite-->>Persistence: BidRecord[]
+  Persistence-->>Lot: ставки поточного lotId
+  Lot-->>Controller: BidOperationResult<List<BidRecord>>
+  Controller->>WebView: read(result)
+  WebView->>Response: 200 + BidView[]
+  Response-->>WebView: підготовлена відповідь
+  WebView-->>Controller: відповідь вигляду
+  Controller-->>WebServer: OnlineAuctionWebResponse
+  WebServer-->>Page: HTTP 200 + JSON-масив
+  Page-->>User: показати таблицю або «Ставок ще немає»
+
+  == Додавання ==
+  User->>Page: надіслати форму ставки
+  Page->>WebServer: POST /api/onlineauction + JSON
+  WebServer->>WebServer: Jackson перетворює JSON на поля запиту
+  WebServer->>Controller: addBid(bidId, amount, bidderId, bidderName)
+  Controller->>Lot: addBid(...)
+  Lot->>Persistence: bidIdExists(bidId)
+  Persistence->>Sqlite: перевірити унікальність
+  Sqlite->>Connection: SELECT bid_id FROM bids WHERE bid_id = ?
+  Connection->>Database: перевірити ідентифікатор
+  Database-->>Lot: результат перевірки
+  alt Дані коректні й ID унікальний
+    Lot->>Bid: створити ставку з серверним submittedAt
+    Lot->>Persistence: saveBid(lotId, bid)
+    Persistence->>Sqlite: INSERT ставки
+    Sqlite->>Connection: INSERT INTO bids
+    Connection->>Database: зберегти рядок
+    Database-->>Lot: успіх
+    Lot->>Lot: додати Bid до колекції
+    Lot-->>Controller: успішний BidOperationResult
+    Controller->>WebView: added(result)
+    WebView->>Response: 201 + повідомлення
+  else Перевірку не пройдено
+    Lot-->>Controller: відмова без зміни стану
+    Controller->>WebView: added(result)
+    WebView->>Response: 400 + повідомлення
   end
-  opt Спроба зняти активний лот
-    Seller->>Auction: getLot()
-    Seller->>Seller: canPerform(lot)
-    Seller->>Auction: withdraw()
-    Note over Auction: відмова без зміни стану Активні торги
+  Response-->>WebView: підготовлена відповідь
+  WebView-->>Controller: відповідь вигляду
+  Controller-->>WebServer: OnlineAuctionWebResponse
+  WebServer-->>Page: HTTP + JSON message
+  Page-->>User: показати повідомлення
+  opt HTTP 2xx
+    Page->>WebServer: GET /api/onlineauction
+    WebServer-->>Page: оновлений список JSON
+    Page-->>User: перемалювати таблицю
   end
-  opt Однакові суми
-    Seller->>Seller: createAuction(..., minimumIncrement = 0.00, acquiringService)
-    Seller->>Seller: canPerform(lot)
-    Seller->>Auction: Auction(...)
-    Seller->>Auction: getLot()
-    Seller->>Seller: canPerform(lot)
-    Seller->>Auction: submitForModeration()
-    Moderator->>Auction: getLot()
-    Moderator->>Moderator: canPerform(lot)
-    Moderator->>Auction: approve()
-    Bidder->>Auction: getLot()
-    Bidder->>Bidder: canPerform(lot)
-    Bidder->>Auction: placeBid(bidder, sameAmount, earlierTime)
-    Bidder->>Auction: getLot()
-    Bidder->>Bidder: canPerform(lot)
-    Bidder->>Auction: placeBid(bidder, sameAmount, laterTime)
-    Auction->>Auction: close()
-    Note over Auction: переможець = раніша ставка
+
+  == Виправлення або видалення ==
+  User->>Page: вибрати «Змінити» або «Видалити»
+  Page->>WebServer: PUT або DELETE /api/onlineauction/{bidId}
+  WebServer->>Controller: updateBid(...) або deleteBid(bidId)
+  Controller->>Lot: updateBid(...) або deleteBid(bidId)
+  Lot->>Lot: знайти ставку й перевірити getHighestBid()
+  alt Ставка наявна й не є найвищою
+    Lot->>Persistence: updateBid(...) або deleteBid(...)
+    Persistence->>Sqlite: UPDATE або DELETE
+    Sqlite->>Connection: змінити рядок за bid_id
+    Connection->>Database: записати зміну
+    Database-->>Lot: успіх
+    Lot->>Lot: синхронізувати колекцію
+    Lot-->>Controller: успішний BidOperationResult
+    Controller->>WebView: updated(result) або deleted(result)
+    WebView->>Response: 200 + повідомлення
+  else ID відсутній
+    Lot-->>Controller: NOT_FOUND
+    Controller->>WebView: результат відмови
+    WebView->>Response: 404 + повідомлення
+  else Найвища ставка
+    Lot-->>Controller: CHANGE_FORBIDDEN
+    Controller->>WebView: результат відмови
+    WebView->>Response: 409 + повідомлення
   end
-  alt Лот знято до активації
-    Seller->>Auction: getLot()
-    Seller->>Seller: canPerform(lot)
-    Seller->>Auction: withdraw() [На модерації]
-    Note over Auction: статус = Знято
-  else Відхилений лот знято
-    Moderator->>Auction: getLot()
-    Moderator->>Moderator: canPerform(lot)
-    Moderator->>Auction: reject(reason)
-    Seller->>Auction: getLot()
-    Seller->>Seller: canPerform(lot)
-    Seller->>Auction: withdraw()
-    Note over Auction: Відхилено -> Знято
-  else Активний лот без ставок
-    Auction->>Auction: close()
-    Note over Auction: статус = Завершено без переможця
+  Response-->>WebView: підготовлена відповідь
+  WebView-->>Controller: відповідь вигляду
+  Controller-->>WebServer: OnlineAuctionWebResponse
+  WebServer-->>Page: HTTP + JSON message
+  alt Успіх
+    Page->>WebServer: GET /api/onlineauction
+    WebServer-->>Page: актуальний список JSON
+    Page-->>User: оновити таблицю
+  else Відмова
+    Page-->>User: показати відмову; таблицю не змінювати
   end
-  Main->>HtmlReportGenerator: new HtmlReportGenerator(persistenceService)
-  Main->>HtmlReportGenerator: generate(target/auction-bids.html)
-  HtmlReportGenerator->>Storage: findAllBids()
-  Storage->>Connection: SELECT ... FROM bids ORDER BY row_id
-  Storage-->>HtmlReportGenerator: список BidRecord
-  HtmlReportGenerator->>HtmlReportGenerator: writeReport(writer, records) у UTF-8
-  HtmlReportGenerator-->>Main: target/auction-bids.html
-  Main->>Connection: close()

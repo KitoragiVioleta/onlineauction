@@ -98,6 +98,7 @@ src/main/java/onlineauction/
 ├── OnlineAuctionController.java
 ├── OnlineAuctionWebView.java
 ├── WebServer.java, JavalinWebServer.java
+├── WebServerStartupException.java
 └── типи результатів операцій моделі
 src/main/resources/
 └── public/
@@ -136,6 +137,7 @@ docs/
 | `controller` | `OnlineAuctionController` | Делегує читання та зміни моделі, передає її результати вигляду; не залежить від вебфреймворку. |
 | `infrastructure` | `WebServer` | Інтерфейс запуску сервера з контролером і портом, без типів Javalin. |
 | `infrastructure` | `JavalinWebServer` | Єдиний адаптер Javalin/Jackson: маршрути, перетворення JSON, виклик контролера та static files. |
+| `infrastructure` | `WebServerStartupException` | Фреймворк-незалежна помилка запуску, якою адаптер повідомляє головний клас про збій прив'язування порту. |
 | `infrastructure` | `SqliteBidPersistenceService` | Єдина реалізація SQL-контракту; усі запити й міграція таблиці `bids` лишаються тут. |
 | `infrastructure` | `SqliteModule` | Guice-прив'язки вебсервера й persistence, надання з'єднання та AssistedInject-фабрики. |
 | `infrastructure` | `LotFactory` | Guice AssistedInject-фабрика для створення `Lot` із параметрами лоту. |

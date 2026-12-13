@@ -17,6 +17,7 @@ public final class SqliteModule extends AbstractModule {
     @Override
     protected void configure() {
         bind(IBidPersistenceService.class).to(SqliteBidPersistenceService.class).in(Scopes.SINGLETON);
+        bind(WebServer.class).to(JavalinWebServer.class).in(Scopes.SINGLETON);
         install(new FactoryModuleBuilder().build(LotFactory.class));
     }
 
