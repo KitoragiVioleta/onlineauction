@@ -12,7 +12,7 @@ class AuctionParticipant {
 }
 
 class Seller {
-  -LotFactory lotFactory
+  -final LotFactory lotFactory
   -List~Lot~ lots
   +Seller(String participantId, String displayName, LotFactory lotFactory)
   +override String getRole()
@@ -107,7 +107,7 @@ class Lot {
   -BigDecimal startingPrice
   -final IBidPersistenceService bidPersistenceService
   -List~Bid~ bids
-  +@Inject Lot(@Assisted lotId, @Assisted description, @Assisted startingPrice, IBidPersistenceService bidPersistenceService)
+  +@Inject Lot(@Assisted String lotId, @Assisted String description, @Assisted BigDecimal startingPrice, IBidPersistenceService bidPersistenceService)
   +String getLotId()
   +String getDescription()
   +BigDecimal getStartingPrice()
@@ -131,11 +131,17 @@ class Bid {
 
 class BidRecord {
   <<record>>
-  +String lotId
-  +BigDecimal amount
-  +LocalDateTime submittedAt
-  +String bidderId
-  +String bidderName
+  -final String lotId
+  -final BigDecimal amount
+  -final LocalDateTime submittedAt
+  -final String bidderId
+  -final String bidderName
+  +BidRecord(String lotId, BigDecimal amount, LocalDateTime submittedAt, String bidderId, String bidderName)
+  +String lotId()
+  +BigDecimal amount()
+  +LocalDateTime submittedAt()
+  +String bidderId()
+  +String bidderName()
   +static BidRecord from(String lotId, Bid bid)
 }
 
@@ -147,7 +153,10 @@ class IBidPersistenceService {
 }
 
 class SqliteBidPersistenceService {
-  -Connection connection
+  -static final String CREATE_TABLE_SQL
+  -static final String INSERT_BID_SQL
+  -static final String SELECT_BIDS_SQL
+  -final Connection connection
   +@Inject SqliteBidPersistenceService(Connection connection)
   +void clearBids()
   +void saveBid(String lotId, Bid bid)
@@ -155,10 +164,33 @@ class SqliteBidPersistenceService {
   -void initializeSchema()
 }
 
-class SqliteModule {
-  #configure()
-  ~Connection provideConnection()
+class AbstractModule {
+  <<abstract>>
+  #abstract void configure()
+  #AnnotatedBindingBuilder bind(Class~T~ clazz)
+  #void install(Module module)
 }
+
+class SqliteModule {
+  #override void configure()
+  ~@Provides @Singleton Connection provideConnection()
+}
+
+class Guice {
+  +static Injector createInjector(Module modules)
+}
+
+class Injector {
+  <<interface>>
+  +T getInstance(Class~T~ type)
+}
+
+class Connection {
+  <<interface>>
+  +void close()
+}
+
+class RuntimeException
 
 class BidPersistenceException {
   +BidPersistenceException(String message, Throwable cause)
@@ -170,17 +202,34 @@ class HtmlReportException {
 
 class LotFactory {
   <<interface>>
-  +Lot createLot(@Assisted lotId, @Assisted description, @Assisted startingPrice)
+  +Lot createLot(@Assisted String lotId, @Assisted String description, @Assisted BigDecimal startingPrice)
 }
 
 class HtmlReportGenerator {
-  -IBidPersistenceService persistenceService
+  -final IBidPersistenceService persistenceService
   +HtmlReportGenerator(IBidPersistenceService persistenceService)
   +void generate(Path reportPath)
+  -static void writeReport(BufferedWriter writer, List~BidRecord~ records)
+  -static String escapeHtml(String value)
+  -static void removeIncompleteReport(Path reportPath, IOException writeFailure)
 }
 
 class Main {
+  -static final Path REPORT_PATH
+  -Main()
   +static void main(String[] args)
+  -static int run()
+  -static boolean runScenarios(LotFactory lotFactory)
+  -static boolean runIndependentScenario(Runnable scenario)
+  -static void runMainScenario(Seller, Moderator, Bidder, Bidder, IAcquiringService, LocalDateTime, LocalDateTime)
+  -static void runTieScenario(Seller, Moderator, Bidder, Bidder, IAcquiringService, LocalDateTime, LocalDateTime)
+  -static void runRejectedScenario(Seller, Moderator, IAcquiringService, LocalDateTime, LocalDateTime)
+  -static void runModerationWithdrawalScenario(Seller, IAcquiringService, LocalDateTime, LocalDateTime)
+  -static void runRejectedWithdrawalScenario(Seller, Moderator, IAcquiringService, LocalDateTime, LocalDateTime)
+  -static void runDraftWithdrawalScenario(Seller, IAcquiringService, LocalDateTime, LocalDateTime)
+  -static void runActiveWithdrawalScenario(Seller, Moderator, IAcquiringService, LocalDateTime, LocalDateTime)
+  -static void runNoWinnerScenario(Seller, Moderator, IAcquiringService, LocalDateTime, LocalDateTime)
+  -static void removeStaleReport()
 }
 
 class AcquiringService {
@@ -212,16 +261,42 @@ IAcquiringService ..> Bidder : charge
 Lot ..> Bidder : addBid
 Auction --> AuctionStatus : status
 Auction ..> Bid : placeBid, close
-SqliteModule ..> IBidPersistenceService : binds to implementation
-SqliteModule ..> SqliteBidPersistenceService : provides
-SqliteModule ..> LotFactory : installs assisted factory
-SqliteModule ..> Connection : provides shared SQLite connection
+AbstractModule <|-- SqliteModule
+SqliteModule ..> IBidPersistenceService : bind
+SqliteModule ..> SqliteBidPersistenceService : to
+SqliteModule ..> LotFactory : install FactoryModuleBuilder
+SqliteModule ..> Connection : provideConnection
+SqliteModule ..> BidPersistenceException : throws
+Guice ..> Injector : createInjector
+Guice ..> SqliteModule : configure
 SqliteBidPersistenceService ..|> IBidPersistenceService
-LotFactory ..> Lot : creates with assisted parameters
-Lot ..> IBidPersistenceService : saves before adding Bid
+SqliteBidPersistenceService ..> Connection : SQL
+SqliteBidPersistenceService ..> Bid : saveBid
 SqliteBidPersistenceService ..> BidRecord : maps rows
-HtmlReportGenerator ..> IBidPersistenceService : reads saved bids
-Seller ..> LotFactory : manually injected constructor dependency
-Main ..> SqliteModule : creates injector
-Main ..> LotFactory : injector.getInstance
-Main ..> HtmlReportGenerator : generates static report
+SqliteBidPersistenceService ..> BidPersistenceException : throws
+IBidPersistenceService ..> Bid : saveBid
+IBidPersistenceService ..> BidRecord : findAllBids
+BidRecord ..> Bid : from
+RuntimeException <|-- BidPersistenceException
+RuntimeException <|-- HtmlReportException
+LotFactory ..> Lot : createLot
+Lot ..> IBidPersistenceService : Constructor Injection, saveBid
+HtmlReportGenerator ..> IBidPersistenceService : findAllBids
+HtmlReportGenerator ..> BidRecord : writeReport
+HtmlReportGenerator ..> HtmlReportException : throws
+Seller ..> LotFactory : createLot
+Main ..> SqliteModule : new
+Main ..> Guice : createInjector
+Main ..> Injector : getInstance
+Main ..> Connection : close
+Main ..> IBidPersistenceService : clearBids
+Main ..> LotFactory : runScenarios
+Main ..> HtmlReportGenerator : generate
+Main ..> Seller : scenarios
+Main ..> Moderator : scenarios
+Main ..> Bidder : scenarios
+Main ..> AcquiringService : new
+Main ..> Auction : scenarios
+Main ..> Lot : scenarios
+Main ..> BidPersistenceException : catch
+Main ..> HtmlReportException : catch

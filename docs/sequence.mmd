@@ -1,11 +1,10 @@
 sequenceDiagram
   participant Main
-  participant SqliteModule
   participant Guice
+  participant SqliteModule
   participant Injector
   participant Connection
-  participant IBidPersistenceService
-  participant SqliteBidPersistenceService
+  participant Storage as SqliteBidPersistenceService (IBidPersistenceService)
   participant LotFactory
   actor Seller
   actor Moderator
@@ -17,27 +16,32 @@ sequenceDiagram
   participant HtmlReportGenerator
 
   Main->>SqliteModule: new SqliteModule()
-  Main->>Guice: createInjector(SqliteModule)
-  Guice-->>Main: Injector
+  Main->>Guice: createInjector(sqliteModule)
+  Guice->>SqliteModule: configure()
+  SqliteModule->>Guice: bind(IBidPersistenceService.class).to(SqliteBidPersistenceService.class).in(SINGLETON)
+  SqliteModule->>Guice: install(new FactoryModuleBuilder().build(LotFactory.class))
+  Guice-->>Main: injector
   Main->>Injector: getInstance(Connection.class)
   Injector->>SqliteModule: provideConnection()
-  SqliteModule-->>Injector: SQLite connection (target/onlineauction.db)
-  Injector-->>Main: Connection
+  SqliteModule->>Connection: DriverManager.getConnection(jdbc:sqlite:target/onlineauction.db)
+  SqliteModule-->>Injector: connection (@Singleton)
+  Injector-->>Main: connection
   Main->>Injector: getInstance(IBidPersistenceService.class)
-  Injector->>SqliteBidPersistenceService: @Inject(Connection)
-  SqliteBidPersistenceService->>SqliteBidPersistenceService: create table bids
-  Injector-->>Main: IBidPersistenceService
-  Main->>IBidPersistenceService: clearBids()
+  Injector->>Storage: @Inject SqliteBidPersistenceService(connection)
+  Storage->>Connection: CREATE TABLE IF NOT EXISTS bids
+  Injector-->>Main: persistenceService (singleton)
+  Main->>Storage: clearBids()
+  Storage->>Connection: DELETE FROM bids
   Main->>Injector: getInstance(LotFactory.class)
-  Injector-->>Main: assisted LotFactory
-  Main->>Seller: new Seller(id, name, LotFactory)
+  Injector-->>Main: lotFactory
+  Main->>Seller: new Seller(participantId, displayName, lotFactory)
   Seller->>Seller: createLot(lotId, description, startingPrice)
   Seller->>LotFactory: createLot(lotId, description, startingPrice)
-  LotFactory->>Injector: create assisted-injected Lot
-  Injector->>SqliteBidPersistenceService: resolve IBidPersistenceService singleton
-  SqliteBidPersistenceService-->>Injector: service
-  Injector-->>LotFactory: injected service
-  LotFactory->>Lot: @Inject Lot(@Assisted parameters, service)
+  LotFactory->>Injector: отримати IBidPersistenceService
+  Injector-->>LotFactory: persistenceService (singleton)
+  LotFactory->>Lot: @Inject Lot(@Assisted lotId, @Assisted description, @Assisted startingPrice, persistenceService)
+  Note over Lot: final bidPersistenceService (Constructor Injection)
+  LotFactory-->>Seller: lot
   Seller->>Seller: createAuction(auctionId, lot, startTime, endTime, minimumIncrement, acquiringService)
   Seller->>Seller: canPerform(lot)
   Seller->>Auction: Auction(auctionId, lot, startTime, endTime, minimumIncrement, acquiringService)
@@ -64,9 +68,8 @@ sequenceDiagram
       alt Сума достатня
         Auction->>Lot: addBid(amount, submittedAt, bidder)
         Lot->>Bid: Bid(amount, submittedAt, bidder)
-        Lot->>IBidPersistenceService: saveBid(lotId, bid)
-        IBidPersistenceService->>SqliteBidPersistenceService: INSERT accepted bid
-        SqliteBidPersistenceService-->>IBidPersistenceService: committed row
+        Lot->>Storage: saveBid(lotId, bid)
+        Storage->>Connection: INSERT INTO bids (lot_id, amount, submitted_at, bidder_id, bidder_name)
         Lot-->>Auction: accepted Bid
         Auction->>Bidder: recordBid(bid)
         Auction-->>Bidder: ставка прийнята
@@ -152,8 +155,11 @@ sequenceDiagram
     Auction->>Auction: close()
     Note over Auction: статус = Завершено без переможця
   end
+  Main->>HtmlReportGenerator: new HtmlReportGenerator(persistenceService)
   Main->>HtmlReportGenerator: generate(target/auction-bids.html)
-  HtmlReportGenerator->>IBidPersistenceService: findAllBids()
-  IBidPersistenceService->>SqliteBidPersistenceService: SELECT bids ORDER BY row_id
-  SqliteBidPersistenceService-->>IBidPersistenceService: BidRecord list
-  HtmlReportGenerator-->>Main: UTF-8 static HTML report
+  HtmlReportGenerator->>Storage: findAllBids()
+  Storage->>Connection: SELECT ... FROM bids ORDER BY row_id
+  Storage-->>HtmlReportGenerator: список BidRecord
+  HtmlReportGenerator->>HtmlReportGenerator: writeReport(writer, records) у UTF-8
+  HtmlReportGenerator-->>Main: target/auction-bids.html
+  Main->>Connection: close()
