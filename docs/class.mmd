@@ -2,182 +2,343 @@ classDiagram
 namespace model {
   class AuctionParticipant {
     <<abstract>>
-    -String participantId
-    -String displayName
+    -final String participantId
+    -final String displayName
+    #AuctionParticipant(String participantId, String displayName)
+    #AuctionParticipant(String participantId, String displayName, boolean validate)
     +String getParticipantId()
     +abstract String getRole()
-    +String getDisplayName()
+    +final String getDisplayName()
+    #static String requireText(String value, String field)
+    #static T requireNonNull(T value, String field)
   }
-  class Seller
+  class Seller {
+    -final LotFactory lotFactory
+    -final List~Lot~ lots
+    +Seller(String participantId, String displayName, LotFactory lotFactory)
+    +override String getRole()
+    +override boolean canPerform(Lot lot)
+    +Lot createLot(String lotId, String description, BigDecimal startingPrice)
+    +Auction createAuction(String auctionId, Lot lot, LocalDateTime startTime, LocalDateTime endTime, BigDecimal minimumIncrement, IAcquiringService acquiringService)
+    +void submitForModeration(Auction auction)
+    +void withdraw(Auction auction)
+    +List~Lot~ getLots()
+    -void requireOwnedAuction(Auction auction)
+  }
   class Bidder {
-    -List~Bid~ submittedBids
-    +boolean placeBid(Auction, BigDecimal, LocalDateTime)
+    -final List~Bid~ submittedBids
+    +Bidder(String participantId, String displayName)
+    -Bidder(String participantId, String displayName, boolean validate)
+    ~static Bidder request(String participantId, String displayName)
+    +override String getRole()
+    +override boolean canPerform(Lot lot)
+    +boolean placeBid(Auction auction, BigDecimal amount, LocalDateTime submittedAt)
+    ~void recordBid(Bid bid)
     +List~Bid~ getSubmittedBids()
   }
-  class Moderator
+  class Moderator {
+    -final List~Auction~ reviewedAuctions
+    +Moderator(String participantId, String displayName)
+    +override String getRole()
+    +override boolean canPerform(Lot lot)
+    +void approve(Auction auction)
+    +void reject(Auction auction)
+    +void reject(Auction auction, String reason)
+    +List~Auction~ getReviewedAuctions()
+    -void requireReviewableAuction(Auction auction)
+  }
   class ITradingRules {
     <<interface>>
-    +boolean canPerform(Lot)
+    +boolean canPerform(Lot lot)
   }
   class IAcquiringService {
     <<interface>>
-    +void charge(Bidder, BigDecimal)
+    +void charge(Bidder bidder, BigDecimal amount)
   }
-  class AcquiringService
+  class AcquiringService {
+    -final String merchantId
+    +AcquiringService(String merchantId)
+    +void charge(Bidder bidder, BigDecimal amount)
+    -static String requireText(String value, String field)
+  }
   class AuctionStatus {
     <<enumeration>>
+    -final String label
+    -AuctionStatus(String label)
+    +String getLabel()
+    DRAFT
+    ON_MODERATION
+    REJECTED
+    ACTIVE
+    FINISHED_WITH_WINNER
+    FINISHED_WITHOUT_WINNER
+    WITHDRAWN
   }
   class Auction {
-    -String auctionId
+    -final String auctionId
     -AuctionStatus status
-    -LocalDateTime startTime
-    -LocalDateTime endTime
-    -BigDecimal minimumIncrement
-    -Lot lot
+    -final LocalDateTime startTime
+    -final LocalDateTime endTime
+    -final BigDecimal minimumIncrement
+    -final Lot lot
+    -BigDecimal finalPrice
     -Bidder winner
-    -IAcquiringService acquiringService
-    +boolean placeBid(Bidder, BigDecimal, LocalDateTime)
+    -final IAcquiringService acquiringService
+    -String rejectionReason
+    +Auction(String auctionId, Lot lot, LocalDateTime startTime, LocalDateTime endTime, BigDecimal minimumIncrement, IAcquiringService acquiringService)
+    +String getAuctionId()
+    +Lot getLot()
+    +AuctionStatus getStatus()
+    +BigDecimal getFinalPrice()
+    +Bidder getWinner()
+    +String getRejectionReason()
+    +void submitForModeration()
+    +void approve()
+    +void reject(String reason)
+    +void withdraw()
+    +boolean placeBid(Bidder bidder, BigDecimal amount)
+    +boolean placeBid(Bidder bidder, BigDecimal amount, LocalDateTime submittedAt)
     +void close()
+    +Bidder determineWinner()
+    -void rejectOperation(String operation, String reason)
+    -static String requireText(String value, String field)
   }
   class Lot {
-    -String lotId
-    -String description
-    -BigDecimal startingPrice
-    -List~Bid~ bids
-    -IBidPersistenceService bidPersistenceService
-    +Bid addBid(BigDecimal, LocalDateTime, Bidder)
+    -final String lotId
+    -final String description
+    -final BigDecimal startingPrice
+    -final IBidPersistenceService bidPersistenceService
+    -final List~Bid~ bids
+    +@Inject Lot(@Assisted String lotId, @Assisted String description, @Assisted BigDecimal startingPrice, IBidPersistenceService bidPersistenceService)
+    +String getLotId()
+    +String getDescription()
+    +BigDecimal getStartingPrice()
+    +Bid addBid(BigDecimal amount, LocalDateTime submittedAt, Bidder bidder)
     +BidOperationResult readBids()
-    +BidOperationResult addBid(String, BigDecimal, String, String)
-    +BidOperationResult addBid(Bid)
-    +BidOperationResult updateBid(String, BigDecimal, String, String)
-    +BidOperationResult updateBid(String, Bid)
-    +BidOperationResult deleteBid(String)
+    +BidOperationResult addBid(String bidId, BigDecimal amount, String bidderId, String bidderName)
+    +BidOperationResult addBid(Bid candidate)
+    +BidOperationResult updateBid(String bidId, BigDecimal amount, String bidderId, String bidderName)
+    +BidOperationResult updateBid(String bidId, Bid candidate)
+    +BidOperationResult deleteBid(String bidId)
     +Bid getHighestBid()
     +List~Bid~ getBids()
+    -void loadPersistedBids()
+    -Bid toBid(BidRecord record)
+    -int findBidIndex(String bidId)
+    -String validateBidFields(BigDecimal amount, String bidderId, String bidderName)
+    -static String requireText(String value, String field)
+    -static BigDecimal requireNonNegative(BigDecimal value, String field)
   }
   class Bid {
-    -String bidId
-    -BigDecimal amount
-    -LocalDateTime submittedAt
-    -Bidder bidder
-    +Bid(String, BigDecimal, LocalDateTime, Bidder)
+    -final String bidId
+    -final BigDecimal amount
+    -final LocalDateTime submittedAt
+    -final Bidder bidder
+    +Bid(BigDecimal amount, LocalDateTime submittedAt, Bidder bidder)
+    +Bid(String bidId, BigDecimal amount, LocalDateTime submittedAt, Bidder bidder)
+    -Bid(String bidId, BigDecimal amount, LocalDateTime submittedAt, Bidder bidder, boolean validate)
+    ~static Bid request(String bidId, BigDecimal amount, String bidderId, String bidderName)
     +String getBidId()
     +BigDecimal getAmount()
     +LocalDateTime getSubmittedAt()
     +Bidder getBidder()
+    -static BigDecimal requireNonNegative(BigDecimal value, String field)
+    -static String requireText(String value, String field)
   }
   class BidRecord {
     <<record>>
-    +String bidId
-    +String lotId
-    +BigDecimal amount
-    +LocalDateTime submittedAt
-    +String bidderId
-    +String bidderName
+    -final String bidId
+    -final String lotId
+    -final BigDecimal amount
+    -final LocalDateTime submittedAt
+    -final String bidderId
+    -final String bidderName
+    +BidRecord(String bidId, String lotId, BigDecimal amount, LocalDateTime submittedAt, String bidderId, String bidderName)
+    +String bidId()
+    +String lotId()
+    +BigDecimal amount()
+    +LocalDateTime submittedAt()
+    +String bidderId()
+    +String bidderName()
+    +static BidRecord from(String lotId, Bid bid)
+    -static String requireText(String value, String field)
   }
   class BidOperationResult {
     <<record>>
-    +boolean successful
-    +Failure failure
-    +String message
-    +Object value
+    -final boolean successful
+    -final Failure failure
+    -final String message
+    -final T value
+    +boolean successful()
+    +Failure failure()
+    +String message()
+    +T value()
+    +static BidOperationResult success(String message, T value)
+    +static BidOperationResult failure(Failure failure, String message)
+  }
+  class Failure {
+    <<enumeration>>
+    NONE
+    INVALID_DATA
+    NOT_FOUND
+    CHANGE_FORBIDDEN
+    STORAGE_ERROR
   }
   class IBidPersistenceService {
     <<interface>>
     +void clearBids()
-    +void saveBid(String, Bid)
+    +void saveBid(String lotId, Bid bid)
     +List~BidRecord~ findAllBids()
-    +boolean bidIdExists(String)
-    +boolean updateBid(String, BigDecimal, String, String)
-    +boolean deleteBid(String)
+    +boolean bidIdExists(String bidId)
+    +boolean updateBid(String bidId, BigDecimal amount, String bidderId, String bidderName)
+    +boolean deleteBid(String bidId)
+  }
+  class BidPersistenceException {
+    +BidPersistenceException(String message, Throwable cause)
   }
 }
 
 namespace view {
   class WebPage {
-    <<index.html / script.js / style.css>>
+    <<index.html, script.js, style.css>>
+    +loadBids()
+    +clearMessage()
+    +addCell(row, value)
+    +resetForm()
+    +submitBid(event)
+    +handleTableAction(event)
+    +showMessage(text, successful)
+    +renderBids(bids)
   }
   class OnlineAuctionWebView {
-    +OnlineAuctionWebResponse read(BidOperationResult)
-    +OnlineAuctionWebResponse added(BidOperationResult)
-    +OnlineAuctionWebResponse updated(BidOperationResult)
-    +OnlineAuctionWebResponse deleted(BidOperationResult)
+    +OnlineAuctionWebResponse read(BidOperationResult result)
+    +OnlineAuctionWebResponse added(BidOperationResult result)
+    +OnlineAuctionWebResponse updated(BidOperationResult result)
+    +OnlineAuctionWebResponse deleted(BidOperationResult result)
     +OnlineAuctionWebResponse invalidRequest()
+    -OnlineAuctionWebResponse mutationResponse(BidOperationResult result, int successStatus)
+    -OnlineAuctionWebResponse failureResponse(BidOperationResult result)
+    -OnlineAuctionWebResponse messageResponse(int status, String message)
   }
   class OnlineAuctionWebResponse {
     <<record>>
-    +int statusCode
-    +Object body
+    -final int statusCode
+    -final Object body
+    +int statusCode()
+    +Object body()
   }
   class BidView {
     <<record>>
-    +String bidId
-    +BigDecimal amount
-    +String submittedAt
-    +String bidderId
-    +String bidderName
+    -final String bidId
+    -final BigDecimal amount
+    -final String submittedAt
+    -final String bidderId
+    -final String bidderName
   }
   class Message {
     <<record>>
-    +String message
+    -final String message
+    +String message()
   }
 }
 
 namespace controller {
   class OnlineAuctionController {
-    -Lot lot
-    -OnlineAuctionWebView webView
+    -final Lot lot
+    -final OnlineAuctionWebView webView
+    +OnlineAuctionController(Lot lot, OnlineAuctionWebView webView)
     +OnlineAuctionWebResponse readBids()
-    +OnlineAuctionWebResponse addBid(String, BigDecimal, String, String)
-    +OnlineAuctionWebResponse updateBid(String, BigDecimal, String, String)
-    +OnlineAuctionWebResponse deleteBid(String)
+    +OnlineAuctionWebResponse addBid(String bidId, BigDecimal amount, String bidderId, String bidderName)
+    +OnlineAuctionWebResponse updateBid(String bidId, BigDecimal amount, String bidderId, String bidderName)
+    +OnlineAuctionWebResponse deleteBid(String bidId)
+    +OnlineAuctionWebResponse invalidRequest()
   }
 }
 
 namespace infrastructure {
   class WebServer {
     <<interface>>
-    +void start(OnlineAuctionController, int)
-  }
-  class WebServerStartupException {
-    +WebServerStartupException(String, Throwable)
+    +void start(OnlineAuctionController controller, int port)
   }
   class JavalinWebServer {
-    -ObjectMapper objectMapper
+    -final ObjectMapper objectMapper
     -Javalin app
-    +void start(OnlineAuctionController, int)
+    +void start(OnlineAuctionController controller, int port)
     ~void stop()
+    -T readRequest(Context context, Class~T~ requestType)
+    -static ObjectMapper createObjectMapper()
+    -void writeResponse(Context context, OnlineAuctionWebResponse response)
+  }
+  class AddBidRequest {
+    <<record>>
+    -final String bidId
+    -final BigDecimal amount
+    -final String bidderId
+    -final String bidderName
+  }
+  class UpdateBidRequest {
+    <<record>>
+    -final BigDecimal amount
+    -final String bidderId
+    -final String bidderName
+  }
+  class WebServerStartupException {
+    +WebServerStartupException(String message, Throwable cause)
   }
   class SqliteBidPersistenceService {
-    -Connection connection
+    -static final String CREATE_TABLE_SQL
+    -static final String INSERT_BID_SQL
+    -static final String SELECT_BIDS_SQL
+    -static final String EXISTS_BID_SQL
+    -static final String UPDATE_BID_SQL
+    -static final String DELETE_BID_SQL
+    -static final String CREATE_BID_ID_INDEX_SQL
+    -final Connection connection
+    +@Inject SqliteBidPersistenceService(Connection connection)
     +void clearBids()
-    +void saveBid(String, Bid)
+    +void saveBid(String lotId, Bid bid)
     +List~BidRecord~ findAllBids()
-    +boolean bidIdExists(String)
-    +boolean updateBid(String, BigDecimal, String, String)
-    +boolean deleteBid(String)
+    +boolean bidIdExists(String bidId)
+    +boolean updateBid(String bidId, BigDecimal amount, String bidderId, String bidderName)
+    +boolean deleteBid(String bidId)
+    -void initializeSchema()
+    -boolean hasBidIdColumn(Statement statement)
+  }
+  class AbstractModule {
+    <<abstract>>
+    #abstract void configure()
+    #AnnotatedBindingBuilder bind(Class~T~ clazz)
+    #void install(Module module)
   }
   class SqliteModule {
-    +void configure()
-    +Connection provideConnection()
+    #override void configure()
+    ~@Provides @Singleton Connection provideConnection()
+  }
+  class Guice {
+    +static Injector createInjector(Module modules)
+  }
+  class Injector {
+    <<interface>>
+    +T getInstance(Class~T~ type)
   }
   class LotFactory {
     <<interface>>
-    +Lot createLot(String, String, BigDecimal)
+    +Lot createLot(@Assisted String lotId, @Assisted String description, @Assisted BigDecimal startingPrice)
   }
-  class Main {
-    +static void main(String[])
-    ~static int run()
-    -static boolean isPortAvailable(int)
-  }
-  class RuntimeException
   class Connection {
     <<interface>>
   }
-  class Database {
-    <<SQLite>>
+  class Main {
+    -static final int PORT
+    -Main()
+    +static void main(String[] args)
+    -static void configureConsoleEncoding()
+    ~static int run()
+    -static boolean isPortAvailable(int port)
   }
 }
+
+class RuntimeException
 
 AuctionParticipant <|-- Seller
 AuctionParticipant <|-- Bidder
@@ -188,37 +349,72 @@ Moderator ..|> ITradingRules
 AcquiringService ..|> IAcquiringService
 Auction "1" --> "1" Lot : manages
 Lot "1" *-- "0..*" Bid : contains
-Bidder "1" --> "0..*" Bid : submits
+Bidder "1" -- "0..*" Bid : submits
+Bidder ..> Auction : placeBid
 Auction --> "0..1" Bidder : winner
+Seller "1" --> "0..*" Lot : creates
+Moderator "1" --> "0..*" Auction : reviews
+Auction ..> IAcquiringService : charges through
+Seller ..> Auction : submitForModeration, withdraw
+Seller ..> IAcquiringService : createAuction parameter
+ITradingRules ..> Lot : canPerform
+IAcquiringService ..> Bidder : charge
+Lot ..> Bidder : addBid
 Auction --> AuctionStatus : status
-Auction ..> IAcquiringService : simulated charge
+Auction ..> Bid : placeBid, close
+Seller ..> LotFactory : createLot
+Lot ..> IBidPersistenceService : Constructor Injection
 Lot ..> BidOperationResult : returns
-Lot --> IBidPersistenceService : persists through
-BidRecord ..> Bid : maps
-OnlineAuctionController --> Lot : delegates
-OnlineAuctionController --> OnlineAuctionWebView : presents results
-OnlineAuctionWebView --> OnlineAuctionWebResponse : creates
-OnlineAuctionWebView ..> BidView : maps records
-OnlineAuctionWebView ..> Message : creates
-WebPage --> WebServer : HTTP JSON
-JavalinWebServer ..|> WebServer
-JavalinWebServer ..> WebServerStartupException : wraps bind failures
+Lot ..> BidRecord : readBids, toBid
+Lot ..> BidPersistenceException : catch
+BidOperationResult --> Failure : failure
+BidRecord ..> Bid : from
+IBidPersistenceService ..> Bid : saveBid
+IBidPersistenceService ..> BidRecord : findAllBids
+RuntimeException <|-- BidPersistenceException
 RuntimeException <|-- WebServerStartupException
-JavalinWebServer --> OnlineAuctionController : routes
-JavalinWebServer ..> OnlineAuctionWebResponse : serializes body
+WebPage ..> JavalinWebServer : HTTP JSON
+OnlineAuctionController --> Lot : model
+OnlineAuctionController --> OnlineAuctionWebView : view
+OnlineAuctionController ..> Bid : request
+OnlineAuctionController ..> BidOperationResult : result
+OnlineAuctionController ..> OnlineAuctionWebResponse : returns
+OnlineAuctionWebView ..> BidOperationResult : converts
+OnlineAuctionWebView ..> Failure : status code
+OnlineAuctionWebView ..> BidRecord : read
+OnlineAuctionWebView ..> OnlineAuctionWebResponse : creates
+OnlineAuctionWebView ..> BidView : creates
+OnlineAuctionWebView ..> Message : creates
+WebServer ..> OnlineAuctionController : start parameter
+JavalinWebServer ..|> WebServer
+JavalinWebServer ..> OnlineAuctionController : routes
+JavalinWebServer ..> OnlineAuctionWebResponse : writeResponse
+JavalinWebServer ..> AddBidRequest : POST body
+JavalinWebServer ..> UpdateBidRequest : PUT body
+JavalinWebServer ..> WebServerStartupException : throws
 SqliteBidPersistenceService ..|> IBidPersistenceService
 SqliteBidPersistenceService --> Connection : SQL
-SqliteBidPersistenceService --> Database : reads/writes bids
-SqliteModule ..> IBidPersistenceService : Singleton binding
-SqliteModule ..> SqliteBidPersistenceService : implementation
-SqliteModule ..> WebServer : Singleton binding
-SqliteModule ..> JavalinWebServer : implementation
-SqliteModule ..> LotFactory : FactoryModuleBuilder
-SqliteModule ..> Connection : @Provides Singleton
-LotFactory ..> Lot : creates
-Main ..> SqliteModule : configures Injector
-Main ..> LotFactory : creates initial Lot
-Main ..> OnlineAuctionWebView : creates
-Main ..> OnlineAuctionController : creates
-Main ..> WebServer : starts on 8080
-Main ..> WebServerStartupException : handles startup failure
+SqliteBidPersistenceService ..> Bid : saveBid
+SqliteBidPersistenceService ..> BidRecord : maps rows
+SqliteBidPersistenceService ..> BidPersistenceException : throws
+AbstractModule <|-- SqliteModule
+SqliteModule ..> IBidPersistenceService : bind
+SqliteModule ..> SqliteBidPersistenceService : to
+SqliteModule ..> WebServer : bind
+SqliteModule ..> JavalinWebServer : to
+SqliteModule ..> LotFactory : install FactoryModuleBuilder
+SqliteModule ..> Connection : provideConnection
+SqliteModule ..> BidPersistenceException : throws
+Guice ..> SqliteModule : configure
+Guice ..> Injector : createInjector
+LotFactory ..> Lot : createLot
+Main ..> SqliteModule : new
+Main ..> Guice : createInjector
+Main ..> Injector : getInstance
+Main ..> LotFactory : createLot
+Main ..> Lot : initial lot
+Main ..> OnlineAuctionWebView : new
+Main ..> OnlineAuctionController : new
+Main ..> WebServer : start
+Main ..> WebServerStartupException : catch
+Main ..> BidPersistenceException : catch

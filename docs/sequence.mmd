@@ -1,147 +1,169 @@
 sequenceDiagram
   actor User as Користувач
+  box infrastructure
+    participant Main
+    participant Guice
+    participant SqliteModule
+    participant Injector
+    participant LotFactory
+  end
   box view
-    participant Page as index.html / script.js
+    participant Page as WebPage (index.html, script.js)
     participant WebView as OnlineAuctionWebView
-    participant Response as OnlineAuctionWebResponse
+  end
+  box infrastructure
+    participant Server as JavalinWebServer
   end
   box controller
     participant Controller as OnlineAuctionController
   end
   box model
     participant Lot
+    participant Bid
     participant Persistence as IBidPersistenceService
-    participant Bid as Bid / Bidder
   end
   box infrastructure
-    participant WebServer as JavalinWebServer
     participant Sqlite as SqliteBidPersistenceService
-    participant Connection as SQLite Connection
-    participant Database as таблиця bids
-    participant Guice as Google Guice / SqliteModule
-    participant LotFactory
-    participant Main
+    participant Connection
   end
+  participant DB as SQLite (target/onlineauction.db)
 
-  Main->>Main: перевірити доступність localhost:8080
-  alt Порт зайнятий
-    Main-->>User: українське повідомлення, ненульове завершення
-    Note over Main,Database: Injector і SQLite не ініціалізуються, дані не змінюються
-  else Порт доступний
-    Main->>Guice: створити Injector
-    Main->>Guice: отримати LotFactory
-    Guice-->>Main: LotFactory
-    Main->>LotFactory: createLot(lot-1, опис, 100.00)
-    LotFactory->>Lot: створити Lot з IBidPersistenceService
+  Note over Main,LotFactory: Запуск програми
+  Main->>Main: isPortAvailable(8080)
+  alt Порт 8080 зайнятий
+    Main-->>User: stderr: Не вдалося запустити вебсервер на localhost:8080, exit code 1
+  else Порт вільний
+    Main->>SqliteModule: new SqliteModule()
+    Main->>Guice: createInjector(sqliteModule)
+    Guice->>SqliteModule: configure()
+    SqliteModule->>Guice: bind(IBidPersistenceService.class).to(SqliteBidPersistenceService.class).in(SINGLETON)
+    SqliteModule->>Guice: bind(WebServer.class).to(JavalinWebServer.class).in(SINGLETON)
+    SqliteModule->>Guice: install(new FactoryModuleBuilder().build(LotFactory.class))
+    Guice-->>Main: injector
+    Main->>Injector: getInstance(LotFactory.class)
+    Injector-->>Main: lotFactory
+    Main->>LotFactory: createLot("lot-1", "Вінтажний годинник", 100.00)
+    LotFactory->>Injector: отримати IBidPersistenceService
+    Injector->>SqliteModule: provideConnection()
+    SqliteModule->>Connection: DriverManager.getConnection(jdbc:sqlite:target/onlineauction.db)
+    Injector->>Sqlite: @Inject SqliteBidPersistenceService(connection)
+    Sqlite->>Connection: initializeSchema(): CREATE TABLE, ALTER TABLE ADD bid_id, CREATE UNIQUE INDEX
+    Injector-->>LotFactory: persistenceService (singleton)
+    LotFactory->>Lot: @Inject Lot(@Assisted lotId, @Assisted description, @Assisted startingPrice, persistenceService)
     Lot->>Persistence: findAllBids()
     Persistence->>Sqlite: findAllBids()
-    Sqlite->>Connection: SELECT bid_id, lot_id, amount, submitted_at, bidder_id, bidder_name
-    Connection->>Database: прочитати ставки
-    Database-->>Connection: рядки таблиці
-    Connection-->>Sqlite: результати
-    Sqlite-->>Persistence: BidRecord[]
-    Persistence-->>Lot: збережені ставки
-    LotFactory-->>Main: Lot
-    Main->>WebView: створити OnlineAuctionWebView
-    Main->>Controller: new OnlineAuctionController(Lot, WebView)
-    Main->>Guice: отримати WebServer
-    Guice-->>Main: WebServer
-    Main->>WebServer: start(controller, 8080)
+    Sqlite->>Connection: SELECT ... FROM bids ORDER BY row_id
+    Connection->>DB: читання
+    Sqlite-->>Lot: список BidRecord
+    LotFactory-->>Main: lot
+    Main->>WebView: new OnlineAuctionWebView()
+    Main->>Controller: new OnlineAuctionController(lot, webView)
+    Main->>Injector: getInstance(WebServer.class)
+    Injector-->>Main: JavalinWebServer (singleton)
+    Main->>Server: start(controller, 8080)
+    Server->>Server: Javalin.create(статичні файли /public), маршрути GET, POST, PUT, DELETE, start("localhost", 8080)
+    Main-->>User: Вебсервер запущено: http://localhost:8080/
   end
 
-  == Читання ==
+  Note over User,DB: Читання даних
   User->>Page: відкрити http://localhost:8080/
-  Page->>WebServer: GET /api/onlineauction
-  WebServer->>Controller: readBids()
+  Page->>Server: GET /api/onlineauction
+  Server->>Controller: readBids()
   Controller->>Lot: readBids()
   Lot->>Persistence: findAllBids()
   Persistence->>Sqlite: findAllBids()
-  Sqlite->>Connection: SELECT ... FROM bids
-  Connection->>Database: прочитати записи
-  Database-->>Connection: рядки ставок
-  Connection-->>Sqlite: результати
-  Sqlite-->>Persistence: BidRecord[]
-  Persistence-->>Lot: ставки поточного lotId
-  Lot-->>Controller: BidOperationResult<List<BidRecord>>
+  Sqlite->>Connection: SELECT ... FROM bids ORDER BY row_id
+  Connection->>DB: читання
+  Sqlite-->>Lot: список BidRecord
+  Lot-->>Controller: BidOperationResult (успіх, список)
   Controller->>WebView: read(result)
-  WebView->>Response: 200 + BidView[]
-  Response-->>WebView: підготовлена відповідь
-  WebView-->>Controller: відповідь вигляду
-  Controller-->>WebServer: OnlineAuctionWebResponse
-  WebServer-->>Page: HTTP 200 + JSON-масив
-  Page-->>User: показати таблицю або «Ставок ще немає»
+  WebView-->>Controller: OnlineAuctionWebResponse(200, список BidView)
+  Controller-->>Server: відповідь вигляду
+  Server-->>Page: HTTP 200 + JSON-масив (Jackson)
+  Page-->>User: таблиця ставок або «Ставок ще немає»
 
-  == Додавання ==
-  User->>Page: надіслати форму ставки
-  Page->>WebServer: POST /api/onlineauction + JSON
-  WebServer->>WebServer: Jackson перетворює JSON на поля запиту
-  WebServer->>Controller: addBid(bidId, amount, bidderId, bidderName)
-  Controller->>Lot: addBid(...)
-  Lot->>Persistence: bidIdExists(bidId)
-  Persistence->>Sqlite: перевірити унікальність
-  Sqlite->>Connection: SELECT bid_id FROM bids WHERE bid_id = ?
-  Connection->>Database: перевірити ідентифікатор
-  Database-->>Lot: результат перевірки
-  alt Дані коректні й ID унікальний
-    Lot->>Bid: створити ставку з серверним submittedAt
-    Lot->>Persistence: saveBid(lotId, bid)
-    Persistence->>Sqlite: INSERT ставки
-    Sqlite->>Connection: INSERT INTO bids
-    Connection->>Database: зберегти рядок
-    Database-->>Lot: успіх
-    Lot->>Lot: додати Bid до колекції
-    Lot-->>Controller: успішний BidOperationResult
-    Controller->>WebView: added(result)
-    WebView->>Response: 201 + повідомлення
-  else Перевірку не пройдено
-    Lot-->>Controller: відмова без зміни стану
-    Controller->>WebView: added(result)
-    WebView->>Response: 400 + повідомлення
+  Note over User,DB: Додавання ставки
+  User->>Page: заповнити форму, «Додати ставку»
+  Page->>Server: POST /api/onlineauction {bidId, amount, bidderId, bidderName}
+  Server->>Server: readRequest(): JSON у AddBidRequest
+  Server->>Controller: addBid(bidId, amount, bidderId, bidderName)
+  Controller->>Bid: Bid.request(bidId, amount, bidderId, bidderName)
+  Bid-->>Controller: candidate
+  Controller->>Lot: addBid(candidate)
+  Lot->>Lot: validateBidFields(amount, bidderId, bidderName)
+  alt Дані не пройшли перевірку
+    Lot-->>Controller: BidOperationResult (INVALID_DATA, причина)
+  else Поля коректні
+    Lot->>Persistence: bidIdExists(bidId)
+    Persistence->>Sqlite: bidIdExists(bidId)
+    Sqlite->>Connection: SELECT 1 FROM bids WHERE bid_id = ?
+    alt bidId уже існує
+      Lot-->>Controller: BidOperationResult (INVALID_DATA, Ставка з таким ідентифікатором уже існує)
+    else bidId новий
+      Lot->>Bid: new Bid(bidId, amount, LocalDateTime.now(), new Bidder(bidderId, bidderName))
+      Lot->>Persistence: saveBid(lotId, bid)
+      Persistence->>Sqlite: saveBid(lotId, bid)
+      Sqlite->>Connection: INSERT INTO bids (bid_id, lot_id, amount, submitted_at, bidder_id, bidder_name)
+      Connection->>DB: запис
+      Lot->>Lot: bids.add(bid)
+      Lot-->>Controller: BidOperationResult (успіх, Ставку успішно додано)
+    end
   end
-  Response-->>WebView: підготовлена відповідь
-  WebView-->>Controller: відповідь вигляду
-  Controller-->>WebServer: OnlineAuctionWebResponse
-  WebServer-->>Page: HTTP + JSON message
-  Page-->>User: показати повідомлення
-  opt HTTP 2xx
-    Page->>WebServer: GET /api/onlineauction
-    WebServer-->>Page: оновлений список JSON
-    Page-->>User: перемалювати таблицю
+  Controller->>WebView: added(result)
+  WebView-->>Controller: OnlineAuctionWebResponse(201, 400 або 500, Message)
+  Controller-->>Server: відповідь вигляду
+  Server->>Server: writeResponse(): Jackson у JSON
+  Server-->>Page: HTTP 201 або 400 + {"message": ...}
+  Page-->>User: повідомлення про успіх або відмову
+  opt Успіх
+    Page->>Server: GET /api/onlineauction (повторне читання списку)
   end
 
-  == Виправлення або видалення ==
-  User->>Page: вибрати «Змінити» або «Видалити»
-  Page->>WebServer: PUT або DELETE /api/onlineauction/{bidId}
-  WebServer->>Controller: updateBid(...) або deleteBid(bidId)
-  Controller->>Lot: updateBid(...) або deleteBid(bidId)
-  Lot->>Lot: знайти ставку й перевірити getHighestBid()
-  alt Ставка наявна й не є найвищою
-    Lot->>Persistence: updateBid(...) або deleteBid(...)
-    Persistence->>Sqlite: UPDATE або DELETE
-    Sqlite->>Connection: змінити рядок за bid_id
-    Connection->>Database: записати зміну
-    Database-->>Lot: успіх
-    Lot->>Lot: синхронізувати колекцію
-    Lot-->>Controller: успішний BidOperationResult
-    Controller->>WebView: updated(result) або deleted(result)
-    WebView->>Response: 200 + повідомлення
-  else ID відсутній
-    Lot-->>Controller: NOT_FOUND
-    Controller->>WebView: результат відмови
-    WebView->>Response: 404 + повідомлення
-  else Найвища ставка
-    Lot-->>Controller: CHANGE_FORBIDDEN
-    Controller->>WebView: результат відмови
-    WebView->>Response: 409 + повідомлення
+  Note over User,DB: Виправлення ставки
+  User->>Page: «Змінити», нова сума, «Зберегти зміни»
+  Page->>Server: PUT /api/onlineauction/{id} {amount, bidderId, bidderName}
+  Server->>Server: readRequest(): JSON у UpdateBidRequest
+  Server->>Controller: updateBid(id, amount, bidderId, bidderName)
+  Controller->>Bid: Bid.request(id, amount, bidderId, bidderName)
+  Controller->>Lot: updateBid(id, candidate)
+  Lot->>Lot: findBidIndex(id), getHighestBid(), validateBidFields(...)
+  alt Ставку не знайдено
+    Lot-->>Controller: BidOperationResult (NOT_FOUND)
+  else Це найвища ставка
+    Lot-->>Controller: BidOperationResult (CHANGE_FORBIDDEN)
+  else Дані не пройшли перевірку
+    Lot-->>Controller: BidOperationResult (INVALID_DATA)
+  else Зміна дозволена
+    Lot->>Persistence: updateBid(id, amount, bidderId, bidderName)
+    Persistence->>Sqlite: updateBid(id, amount, bidderId, bidderName)
+    Sqlite->>Connection: UPDATE bids SET amount, bidder_id, bidder_name WHERE bid_id = ?
+    Lot->>Lot: bids.set(index, updatedBid)
+    Lot-->>Controller: BidOperationResult (успіх, Ставку успішно виправлено)
   end
-  Response-->>WebView: підготовлена відповідь
-  WebView-->>Controller: відповідь вигляду
-  Controller-->>WebServer: OnlineAuctionWebResponse
-  WebServer-->>Page: HTTP + JSON message
-  alt Успіх
-    Page->>WebServer: GET /api/onlineauction
-    WebServer-->>Page: актуальний список JSON
-    Page-->>User: оновити таблицю
-  else Відмова
-    Page-->>User: показати відмову; таблицю не змінювати
+  Controller->>WebView: updated(result)
+  WebView-->>Controller: OnlineAuctionWebResponse(200, 400, 404, 409 або 500)
+  Controller-->>Server: відповідь вигляду
+  Server-->>Page: HTTP-код + {"message": ...}
+
+  Note over User,DB: Видалення ставки
+  User->>Page: «Видалити»
+  Page->>Server: DELETE /api/onlineauction/{id}
+  Server->>Controller: deleteBid(id)
+  Controller->>Lot: deleteBid(id)
+  Lot->>Lot: findBidIndex(id), getHighestBid()
+  alt Ставку не знайдено
+    Lot-->>Controller: BidOperationResult (NOT_FOUND)
+  else Це найвища ставка
+    Lot-->>Controller: BidOperationResult (CHANGE_FORBIDDEN, Найвищу ставку не можна видалити)
+  else Видалення дозволене
+    Lot->>Persistence: deleteBid(id)
+    Persistence->>Sqlite: deleteBid(id)
+    Sqlite->>Connection: DELETE FROM bids WHERE bid_id = ?
+    Lot->>Lot: bids.remove(index)
+    Lot-->>Controller: BidOperationResult (успіх, Ставку успішно видалено)
   end
+  Controller->>WebView: deleted(result)
+  WebView-->>Controller: OnlineAuctionWebResponse(200, 404, 409 або 500)
+  Controller-->>Server: відповідь вигляду
+  Server-->>Page: HTTP-код + {"message": ...}
+  Page-->>User: повідомлення, після успіху повторний GET
