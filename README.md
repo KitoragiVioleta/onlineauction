@@ -9,12 +9,16 @@
 
 ## Збирання та запуск
 
-Потрібні JDK 21 і Maven:
+Потрібні JDK 21 і Maven. У Windows PowerShell спочатку ввімкніть UTF-8, щоб
+українські повідомлення відображалися коректно, потім зберіть і запустіть:
 
 ```powershell
-mvn verify
-mvn exec:java
+chcp 65001
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+mvn clean compile exec:java
 ```
+
+Повна перевірка з тестами: `mvn clean verify`.
 
 Сервер працює на `http://localhost:8080/` до натискання Ctrl+C. Вебсторінка
 завантажує збережені ставки; під час першого запуску нові демонстраційні дані

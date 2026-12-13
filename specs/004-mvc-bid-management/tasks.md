@@ -185,3 +185,7 @@
 
 Усі завдання мають чекбокс, послідовний ID, позначку `[P]` лише для
 паралельних робіт, `[USn]` для історій користувача та явний шлях до файлів.
+
+## Phase 8: Convergence
+
+- [ ] T030 Ensure `src/main/resources/public/script.js` sends a follow-up GET after every POST/PUT/DELETE response while rerendering only on success and preserving the refusal message and table on failure; align `docs/sequence.mmd` and add the refusal case to `specs/004-mvc-bid-management/quickstart.md` per US4/AC2 and FR-016 (partial).
