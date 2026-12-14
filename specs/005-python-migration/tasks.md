@@ -66,15 +66,15 @@
 ### Тести для сценарію 1
 
 - [ ] T024 [P] [US1] Створити тест перевірки `AuctionParticipant` у `tests/test_auction_participant.py`.
-- [ ] T025 [P] [US1] Створити тест перевірки протоколів і доменних результатів у `tests/test_trading_rules.py` та `tests/test_bid_operation_result.py`.
-- [ ] T026 [P] [US1] Створити тест перевірки доменних сценаріїв аукціону у `tests/test_auction.py`, `tests/test_bidder.py`, `tests/test_seller.py` та `tests/test_moderator.py`.
+- [ ] T025 [P] [US1] Створити тест перевірки протоколів і доменних результатів у `tests/test_trading_rules.py`, `tests/test_acquiring_service.py` та `tests/test_bid_operation_result.py`.
+- [ ] T026 [P] [US1] Створити окремі перевірки FR-015 у точних тестових файлах: у `tests/test_auction.py` перевірити порожній `auctionId`, обов'язкові lot/startTime/endTime/acquiringService, рівні або зворотні межі часу, не від'ємний minimumIncrement, порядок перевірки учасника/стану/часу/суми, прийняття ставки лише в ACTIVE, включені межі часу, найвищу ставку з minimumIncrement і незмінність стану; у `tests/test_bid.py` перевірити порожній `bidId`, недопустиму суму, обов'язковий submittedAt і bidder та незмінність даних після відмови; у `tests/test_bidder.py` перевірити обов'язковий аукціон для placeBid і делегування ставки; у `tests/test_seller.py` перевірити створення аукціону, подання на модерацію, зняття власного лоту та відмову для відсутнього лоту; у `tests/test_moderator.py` перевірити відсутній лот і порожню причину відхилення з додаванням до reviewedAuctions перед винятком; у `tests/test_auction_status.py` перевірити сім наявних станів і українські мітки.
 - [ ] T027 [P] [US1] Створити тест підставної реалізації `IBidPersistenceService` для `Lot` у `tests/test_lot.py`.
 - [ ] T028 [P] [US1] Створити тести ізольованого SQLite-сховища у `tests/test_sqlite_bid_persistence_service.py`.
-- [ ] T029 [P] [US1] Створити тест маршруту `GET /api/onlineauction` для порожнього та заповненого сховища у `tests/test_web_routes.py`.
+- [ ] T029 [P] [US1] Створити тест маршруту `GET /api/onlineauction` у `tests/test_web_routes.py`: для порожнього й заповненого сховища — 200 і очікуваний список, а для відмови читання — 500 із точним текстом `Не вдалося прочитати збережені ставки`.
 - [ ] T030 [P] [US1] Створити тест успіху та 400/500 відмов маршруту `POST /api/onlineauction` у `tests/test_web_routes.py`.
 - [ ] T031 [P] [US1] Створити тест успіху та 400/404/409/500 відмов маршруту `PUT /api/onlineauction/{id}` у `tests/test_web_routes.py`.
 - [ ] T032 [P] [US1] Створити тест успіху та 404/409/500 відмов маршруту `DELETE /api/onlineauction/{id}` у `tests/test_web_routes.py`.
-- [ ] T033 [P] [US1] Створити тести мапування текстів і HTTP-кодів у `tests/test_online_auction_web_view.py`.
+- [ ] T033 [P] [US1] Створити тест мапування текстів і HTTP-кодів у `tests/test_online_auction_web_view.py`, тест транспортних записів у `tests/test_bid_record.py` та тест делегування контролера у `tests/test_online_auction_controller.py`.
 - [ ] T034 [P] [US1] Створити тест незмінних статичних ресурсів і кореневого маршруту у `tests/test_static_assets.py`.
 
 ### Реалізація сценарію 1
@@ -85,12 +85,12 @@
 - [ ] T038 [US1] Реалізувати успішне й відмовне збереження без зміни колекції й сховища в `onlineauction/lot.py`.
 - [ ] T039 [US1] Реалізувати точне числове поле `amount` в JSON-відповідях та локальний ISO-час у `onlineauction/online_auction_web_view.py`.
 - [ ] T040 [US1] Реалізувати оновлення й видалення найвищої ставки з роздільними українськими відмовами у `onlineauction/lot.py`.
-- [ ] T041 [US1] Реалізувати відмову переновленого порожнього JSON та неправильних типів як HTTP 400 у `onlineauction/flask_web_server.py`.
+- [ ] T041 [US1] Реалізувати окреме повернення HTTP 400 у `onlineauction/flask_web_server.py` для порожнього або невалідного JSON і для відсутніх або неправильних типів полів POST/PUT.
 - [ ] T042 [US1] Реалізувати віддачу списку в порядку додавання за `row_id` у `onlineauction/sqlite_bid_persistence_service.py`.
 - [ ] T043 [US1] Реалізувати поведінку порожнього сховища як JSON-масиву `[]` у `onlineauction/lot.py` та `onlineauction/flask_web_server.py`.
 - [ ] T044 [US1] Реалізувати віддачу незмінених `/`, `/script.js` і `/style.css` у `onlineauction/flask_web_server.py`.
 - [ ] T045 [US1] Перевірити спеціальну Java-поведінку `Moderator.reject(...)` із порожньою причиною у `tests/test_moderator.py`.
-- [ ] T046 [US1] Перевірити всі сценарії доменної відмови на незмінність моделі й сховища у `tests/test_lot.py`.
+- [ ] T046 [US1] Перевірити кожне правило FR-015 окремо або явним списком у точних тестових файлах: у `tests/test_lot.py` перевірити порожні lotId/description, від'ємний або відсутній startingPrice, обов'язковий IBidPersistenceService, обов'язкові candidate/bidder у addBid/updateBid, повторний bidId, нульові/недопустимі суми, найвищу ставку та незмінність колекції й сховища після відмови; у `tests/test_bid_record.py` перевірити непорожній bidId та обов'язковість lotId, amount, submittedAt, bidderId і bidderName; у `tests/test_bid_operation_result.py` перевірити ненульові failure/message та узгодженість success/failure; у `tests/test_acquiring_service.py` перевірити порожній merchantId; у `tests/test_auction_participant.py` перевірити порожні participantId і displayName.
 
 **Checkpoint**: Користувачеві доступні всі чотири маршрути та сумісні доменні сценарії зі стабільними відповідями й станом.
 
@@ -114,10 +114,9 @@
 - [ ] T051 [US2] Реалізувати запуск застосунку через модульний entrypoint `python -m onlineauction.main` у `onlineauction/main.py`.
 - [ ] T052 [US2] Реалізувати перевірку порту перед створенням каталогу `data/` і SQLite-з'єднання у `onlineauction/main.py`.
 - [ ] T053 [US2] Реалізувати створення `data/` і підключення до `data/onlineauction.db` через стандартний `sqlite3` у `onlineauction/main.py`.
-- [ ] T054 [US2] Реалізувати ручне створення `Lot`, контролера, вигляду, сервісу SQLite і Flask-сервера у `onlineauction/main.py`.
 - [ ] T055 [US2] Реалізувати успішне й помилкове повідомлення запуску лише українською мовою в `onlineauction/main.py`.
 - [ ] T056 [US2] Одноразово перевірити і перемістити лише старий `target/onlineauction.db`, якщо відсутній `data/onlineauction.db`, без зміни вмісту.
-- [ ] T057 [US2] Заодночасної наявності `target/onlineauction.db` і `data/onlineauction.db` залишити обидва файли незмінними й додати повідомлення розробнику у процес міграції.
+- [ ] T057 [US2] Якщо одночасно існують `target/onlineauction.db` і `data/onlineauction.db`, зупинити міграцію, залишити обидва файли без змін і повідомити розробника про конфлікт шляхів.
 - [ ] T058 [US2] Забезпечити запуск усіх тестів однією командою `python -m pytest` і відсутність зчитування постійної бази тестами.
 
 **Checkpoint**: Середовище відтворюється в чистому `venv`, сервер запускається на порту 8080, а тести ізольовані від користувацьких даних.
@@ -132,7 +131,7 @@
 
 ### Тести для сценарію 3
 
-- [ ] T059 [P] [US3] Створити перевірку таблиці відповідності для наявності рядків усіх доменних класів, маршрутів і замін у `specs/005-python-migration/spec.md`.
+- [ ] T059 [P] [US3] Перевірити структуру таблиці відповідності в `specs/005-python-migration/spec.md`: наявність окремого рядка для кожного доменного/MVC-класу, для кожного з чотирьох маршрутів, для кожного правила перевірки та для кожної заміни Java-засобу.
 - [ ] T060 [P] [US3] Створити перевірку незмінності контрольних сум `legacy-java/` і `onlineauction/static/` у тестовому сценарії міграції.
 - [ ] T061 [P] [US3] Створити перевірку Python-залежностей і відсутності DI-бібліотек у `tests/test_project_constraints.py`.
 
@@ -145,7 +144,7 @@
 - [ ] T066 [US3] Оновити PlantUML-компонентну діаграму `docs/component.puml` із новими Python-межами.
 - [ ] T067 [US3] Створити `docs/crc.md` у форматі таблиці «клас — обов’язки — співвиконавці».
 - [ ] T068 [US3] Залишити `docs/crc.xlsx` і `docs/usecase.puml` незмінними й перевірити їхні контрольні суми.
-- [ ] T069 [US3] Актуалізувати таблицю відповідності в `specs/005-python-migration/spec.md` для фактично реалізованих файлів і тестів.
+- [ ] T069 [US3] Після реалізації перевірити кожен рядок таблиці відповідності поведінки в `specs/005-python-migration/spec.md` та підтвердити фактичне Python-місце й точний тестовий файл для доменного класу, маршруту, правила й заміни Java-засобу; оновити невідповідні посилання.
 - [ ] T070 [US3] Перевірити архівоване Java-дерево як лише читане джерело й відсутність імпортів або запуску `legacy-java/`.
 
 **Checkpoint**: Java-поведінка простежується до Python-файлів, тестів і оновленої документації, а незмінні артефакти підтверджені.
@@ -159,7 +158,7 @@
 - [ ] T071 Перевірити повний наявний набір доменних тестів у `tests/` однією командою `python -m pytest`.
 - [ ] T072 [P] Перевірити всі HTTP-коди відмов і точні українські тексти за `specs/005-python-migration/contracts/http-api.md`.
 - [ ] T073 [P] Перевірити відсутність нових доменних класів, таблиць, маршрутів і правил поза наявною специфікацією.
-- [ ] T074 [P] Перевірити відсутність залежності від вебфреймворку в моделі, контролері та вигляді поза `FlaskWebServer`.
+- [ ] T074 [P] Перевірити вимоги конституції: SRP кожного класу, розміщення всіх SQL-запитів лише в `SqliteBidPersistenceService`, англійські Python-ідентифікатори/українські пояснення та межі MVC без Flask-залежностей у моделі, контролері й вигляді поза `FlaskWebServer`.
 - [ ] T075 Виконати сценарії PowerShell із `specs/005-python-migration/quickstart.md`.
 - [ ] T076 Перевірити тестами, що незмінні статичні ресурси віддаються за тими самими кореневими URL.
 - [ ] T077 Перевірити, що кореневий README узгоджений із фактичними командами й шляхами пакета.
