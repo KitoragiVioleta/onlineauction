@@ -8,6 +8,26 @@
 
 **Input**: User description: перенести проєкт «onlineauction» з Java на Python зі збереженням поведінки, документації та автоматизованих перевірок.
 
+## Clarifications
+
+### Session 2026-12-14
+
+- Q: Якщо під час міграції знайдеться стара база `target/onlineauction.db`, як перенести її до `data/onlineauction.db`? → A: Перенесення є одноразовою дією під час реалізації: якщо старий файл існує, перемістити його до нового шляху без зміни вмісту; якщо існують обидва файли, нічого не змінювати й повідомити розробника. Не додавати в застосунок код автоматичного перенесення чи злиття; Python-застосунок працює лише з `data/onlineauction.db`.
+- Q: Які типи й формати використовувати для грошових сум у Python, SQLite та JSON? → A: У Python використовувати `decimal.Decimal` як відповідник Java
+  `BigDecimal`; суму з JSON-запиту розбирати без перетворення на `float`;
+  у SQLite зберігати текстом у стовпці `amount`, як Java
+  `BigDecimal.toPlainString()`; у JSON-відповіді повертати суму числом.
+- Q: Як установлювати й подавати час ставки? → A: Час подання ставки
+  встановлює сервер через `datetime.now()` у поточному локальному часі та
+  зберігає й повертає в ISO-форматі без часового поясу, як Java
+  `LocalDateTime.toString()`.
+- Q: У якому порядку `GET /api/onlineauction` повертає ставки? → A: У порядку
+  додавання, використовуючи `ORDER BY row_id`, як у Java-версії.
+- Q: Яке мінімальне покриття відмов потрібно для перевірок даних і HTTP-маршрутів? → A: Для кожного правила перевірки даних достатньо одного тесту відмови з
+  перевіркою повідомлення та незмінності стану моделі й сховища; для кожного
+  маршруту потрібен тест успіху й тест для кожного коду відмови з перевіркою
+  коду стану та тексту повідомлення.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Використати аукціон без зміни поведінки (Priority: P1)
@@ -84,12 +104,20 @@
 
 - Перший запуск без файлу бази створює сховище в `data/`; тестам не потрібен
   наявний користувацький файл.
-- Якщо файл Java-бази `target/onlineauction.db` наявний під час виконання
-  міграції, дані переносяться до `data/onlineauction.db` без очищення.
+- Перенесення наявного `target/onlineauction.db` виконується один раз під час
+  реалізації. Якщо існує лише старий файл, його переміщують до
+  `data/onlineauction.db` без зміни вмісту. Якщо наявні обидва файли, їх не
+  змінюють і повідомляють розробника; автоматичного злиття немає.
 - Порт зайнятий до ініціалізації бази: дані не змінюються.
 - Некоректний JSON, неправильні типи полів, відсутній або повторний `bidId`,
   невалідні суми та недозволені операції повертають ті самі відмови, що й
   Java-версія.
+- Грошові значення використовують `decimal.Decimal`; сума запиту не
+  перетворюється на `float`, у SQLite значення `amount` зберігається текстом
+  як `BigDecimal.toPlainString()`, а у JSON-відповіді подається числом.
+- Час подання ставки встановлюється сервером через `datetime.now()` у
+  локальному часі та зберігається й повертається як ISO-рядок без часового
+  поясу; `GET /api/onlineauction` повертає ставки за порядком додавання.
 - Рівні суми, однакові часові мітки та порядок додавання зберігають чинне
   правило вибору найвищої ставки.
 - Поточний Java-застосунок не запускає демонстраційних консольних сценаріїв і
@@ -146,11 +174,25 @@
   `data/` MUST бути виключений у `.gitignore` замість використання `target/`
   для бази. Існуюча таблиця `bids`, її дані, унікальність `bid_id` і наявні
   правила сумісного оновлення схеми MUST зберігатися. Нові таблиці MUST NOT
-  додаватися.
+  додаватися. Грошові суми MUST представлятися в Python типом `decimal.Decimal`.
+  У наявній таблиці `bids` значення суми MUST зберігатися текстом у стовпці
+  `amount` у форматі Java `BigDecimal.toPlainString()`. Якщо
+  `target/onlineauction.db` існує, його переміщення до `data/onlineauction.db`
+  MUST виконуватися одноразово під час реалізації, без зміни вмісту файлу;
+  Python-застосунок MUST NOT виконувати таке перенесення автоматично й MUST
+  працювати лише з новим шляхом. Якщо обидва файли вже існують, їх MUST
+  залишити незмінними й повідомити розробника до продовження роботи;
+  автоматичне злиття чи перезапис MUST NOT виконуватися.
 - **FR-011**: Локальний вебсервер MUST слухати `localhost:8080` і зберігати
   маршрути `GET /api/onlineauction`, `POST /api/onlineauction`,
   `PUT /api/onlineauction/{id}` та `DELETE /api/onlineauction/{id}` з
-  поточними JSON-форматами, статусами й повідомленнями.
+  поточними JSON-форматами, статусами й повідомленнями. Сума JSON-запиту MUST
+  розбиратися як `decimal.Decimal` без проміжного перетворення на `float`, а
+  у JSON-відповіді MUST повертатися числом. Час подання ставки MUST
+  встановлюватися сервером через `datetime.now()` у поточному локальному часі
+  та зберігатися й повертатися в ISO-форматі без часового поясу, як Java
+  `LocalDateTime.toString()`. `GET /api/onlineauction` MUST повертати ставки в
+  порядку додавання, використовуючи `ORDER BY row_id`.
 - **FR-012**: Наявні статичні `index.html`, `script.js` і `style.css` MUST
   бути перенесені з Java-ресурсів без жодної зміни вмісту. Якщо Python-сервер
   не відповідає контракту сторінки, MUST виправлятися сервер, а не ці файли.
@@ -163,13 +205,14 @@
   `data/onlineauction.db`. Тести сховища MUST використовувати ізольоване
   тимчасове або in-memory сховище.
 - **FR-015**: Для кожного правила перевірки даних MUST існувати тест, який
-  підтверджує відмову моделі та відсутність побічних змін. Виняток для
-  `Moderator.reject(...)` із порожньою причиною MUST відтворювати фактичну
+  підтверджує відмову моделі, відповідне повідомлення та незмінність стану
+  моделі й сховища. Достатньо одного такого тесту на кожне правило. Виняток
+  для `Moderator.reject(...)` із порожньою причиною MUST відтворювати фактичну
   Java-поведінку й окремо перевіряти додавання до `reviewedAuctions` перед
   винятком.
 - **FR-016**: Для кожного HTTP-маршруту MUST бути щонайменше один тест
-  успішного запиту та один тест відмови з перевіркою HTTP-статусу. Усі
-  наявні категорії відмови кожного маршруту також MUST мати перевірки.
+  успішного запиту та окремий тест для кожного наявного коду відмови. Тести
+  відмов MUST перевіряти HTTP-статус і текст повідомлення.
 - **FR-017**: Для `IBidPersistenceService` MUST бути тест, у якому `Lot`
   працює з підставною реалізацією протоколу без SQLite.
 - **FR-018**: Нових доменних класів, таблиць, HTTP-маршрутів і правил
@@ -241,24 +284,24 @@
 | `ITradingRules`: контракт `canPerform` для ролей; `docs/class.mmd`, `docs/crc.xlsx` | `onlineauction/trading_rules.py` (`typing.Protocol`) | `tests/test_trading_rules.py` |
 | `IAcquiringService` і `AcquiringService`: абстракція та симуляція оплати повідомленням; `specs/002-online-auction-prototype/spec.md`, `docs/usecase.puml`, `docs/crc.xlsx` | `onlineauction/acquiring_service.py` | `tests/test_acquiring_service.py` |
 | `AuctionStatus`: ті самі сім станів та українські мітки; `specs/002-online-auction-prototype/spec.md`, `docs/state.mmd` | `onlineauction/auction_status.py` | `tests/test_auction_status.py` |
-| `Auction`: переходи станів, перевірка ставок, визначення переможця, фінальна ціна та симульована оплата; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | `tests/test_auction.py` |
-| `Lot`: композиція зі ставками, правила CRUD, найвища ставка та залежність від сховища; `specs/003-sqlite-auction-persistence/spec.md`, `specs/004-mvc-bid-management/data-model.md` | `onlineauction/lot.py` | `tests/test_lot.py` |
-| `Bid`: ідентифікатор, сума, час і учасник; `specs/003-sqlite-auction-persistence/spec.md`, `docs/class.mmd` | `onlineauction/bid.py` | `tests/test_bid.py` |
+| `Auction`: переходи станів, перевірка ставок, `minimumIncrement` і фінальна ціна типу `decimal.Decimal`, визначення переможця та симульована оплата; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | `tests/test_auction.py` |
+| `Lot`: композиція зі ставками, правила CRUD, найвища ставка та залежність від сховища; `startingPrice` має тип `decimal.Decimal`; `specs/003-sqlite-auction-persistence/spec.md`, `specs/004-mvc-bid-management/data-model.md` | `onlineauction/lot.py` | `tests/test_lot.py` |
+| `Bid`: ідентифікатор, сума типу `decimal.Decimal`, час і учасник; час вебставки встановлюється сервером через `datetime.now()` і подається як ISO без часового поясу; `specs/003-sqlite-auction-persistence/spec.md`, `docs/class.mmd` | `onlineauction/bid.py` | `tests/test_bid.py`, `tests/test_web_routes.py` |
 
 #### MVC, сховище та класи-значення
 
 | Поведінка Java-версії та джерело | Де реалізувати в Python | Чим перевірити |
 |---|---|---|
-| `BidRecord` та `BidOperationResult`/`Failure`: записи сховища й модельний результат без HTTP-коду; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_record.py`, `onlineauction/bid_operation_result.py` | `tests/test_bid_record.py`, `tests/test_bid_operation_result.py` |
+| `BidRecord` та `BidOperationResult`/`Failure`: запис з сумою `decimal.Decimal`, часовою міткою ISO без часового поясу й модельний результат без HTTP-коду; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_record.py`, `onlineauction/bid_operation_result.py` | `tests/test_bid_record.py`, `tests/test_bid_operation_result.py` |
 | `IBidPersistenceService`: той самий контракт очищення, читання, перевірки ID, збереження, оновлення й видалення; `specs/003-sqlite-auction-persistence/spec.md`, `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_persistence_service.py` (`typing.Protocol`) | `tests/test_lot.py` із підставним сервісом |
-| `SqliteBidPersistenceService`: єдина межа SQL і та сама таблиця/схема; `specs/003-sqlite-auction-persistence/spec.md`, `specs/004-mvc-bid-management/data-model.md` | `onlineauction/sqlite_bid_persistence_service.py` | `tests/test_sqlite_bid_persistence_service.py` на ізольованому сховищі |
+| `SqliteBidPersistenceService`: єдина межа SQL і та сама таблиця/схема; суму зберігає текстом у `amount` як `BigDecimal.toPlainString()`, час — в ISO без часового поясу, ставки читає за `row_id`; `specs/003-sqlite-auction-persistence/spec.md`, `specs/004-mvc-bid-management/data-model.md` | `onlineauction/sqlite_bid_persistence_service.py` | Тест ізольованого сховища перевіряє точний текст суми, час і порядок читання |
 | `BidPersistenceException`: явне повідомлення про помилки сховища; `specs/003-sqlite-auction-persistence/spec.md` | `onlineauction/bid_persistence_exception.py` | `tests/test_sqlite_bid_persistence_service.py` |
 | `OnlineAuctionController`: делегує модельні операції вигляду; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/data-model.md` | `onlineauction/online_auction_controller.py` | `tests/test_online_auction_controller.py` |
 | `OnlineAuctionWebView` і `OnlineAuctionWebResponse`: мапують результати на ті самі коди та JSON-поля; `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/online_auction_web_view.py`, `onlineauction/online_auction_web_response.py` | `tests/test_online_auction_web_view.py` |
 | `WebServer`: контракт запуску контролера на порту; `specs/004-mvc-bid-management/spec.md` | `onlineauction/web_server.py` (`typing.Protocol`) | `tests/test_web_server.py` |
 | `JavalinWebServer` перейменовано на `FlaskWebServer`: ті самі маршрути, JSON і статичні файли; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/flask_web_server.py` | `tests/test_web_routes.py`, `tests/test_static_assets.py` |
 | `WebServerStartupException`: повідомляє про невдалий запуск сервера; `specs/004-mvc-bid-management/spec.md`, `legacy-java/src/main/java/onlineauction/Main.java` | `onlineauction/web_server_startup_exception.py` | `tests/test_main_startup.py` |
-| `AddBidRequest`, `UpdateBidRequest`, `BidView`, `Message`: ті самі поля й транспортні ролі; `specs/004-mvc-bid-management/contracts/http-api.md`, `docs/class.mmd` | Відповідні наявні типи в `onlineauction/` із назвами класів без змін | `tests/test_web_routes.py` |
+| `AddBidRequest`, `UpdateBidRequest`, `BidView`, `Message`: ті самі поля й транспортні ролі; суми `Decimal` надходять без перетворення на `float` і повертаються в JSON числами; `specs/004-mvc-bid-management/contracts/http-api.md`, `docs/class.mmd` | Відповідні наявні типи в `onlineauction/` із назвами класів без змін | `tests/test_web_routes.py` перевіряє точне числове значення JSON |
 | Консольні демонстраційні сценарії відсутні в поточному `Main`; їх видалення зафіксовано в задачі 004, `specs/004-mvc-bid-management/spec.md` | Не відновлювати; запуск сервера залишається в `onlineauction/main.py` | `tests/test_main_startup.py` підтверджує запуск без демонстрацій |
 | `SqliteModule` і `LotFactory`: Guice-прив’язки та assisted-створення `Lot`; на підставі уточнення розробника ці класи не переносяться | Ролі виконуються вручну в `onlineauction/main.py`; `Lot` отримує залежність через конструктор | `tests/test_main_startup.py`, `tests/test_lot.py` |
 | `Main`: перевіряє порт до роботи зі сховищем, створює залежності та запускає сервер; `specs/004-mvc-bid-management/tasks.md`, `specs/004-mvc-bid-management/quickstart.md` | `onlineauction/main.py` — єдиний корінь композиції | `tests/test_main_startup.py` |
@@ -271,7 +314,7 @@
 | Google Guice та `SqliteModule` прив’язують сервіс і вебсервер; `specs/004-mvc-bid-management/tasks.md`, `docs/sequence.mmd` | Ручне зв’язування `typing.Protocol` з реалізаціями лише в `onlineauction/main.py`; без DI-бібліотеки | Запуск застосунку й тести підставних залежностей |
 | Guice assisted injection і `LotFactory` створюють `Lot`; `specs/003-sqlite-auction-persistence/spec.md`, `docs/class.mmd` | Створення `Lot` головним модулем із передаванням сховища через конструктор | `tests/test_main_startup.py`, `tests/test_lot.py` |
 | Javalin та `JavalinWebServer` обслуговують HTTP; `specs/004-mvc-bid-management/contracts/http-api.md` | Flask у `FlaskWebServer`, зберігаючи адресу, маршрути й контракти | `tests/test_web_routes.py` |
-| Jackson перетворює JSON; `specs/004-mvc-bid-management/contracts/http-api.md`, `docs/sequence.mmd` | Вбудована підтримка JSON Flask; числові поля лишаються числами, текстові — рядками | Тести запитів і точних JSON-відповідей |
+| Jackson перетворює JSON без втрати числової точності для сум; `specs/004-mvc-bid-management/contracts/http-api.md`, `docs/sequence.mmd` | Flask обробляє JSON-запити й відповіді; суми розбираються як `decimal.Decimal` без `float` та повертаються JSON-числами | Тести точного значення `Decimal`, текстового збереження `amount` та числового типу суми у відповіді |
 | JDBC забезпечує доступ до SQLite; `specs/003-sqlite-auction-persistence/data-model.md` | Стандартний модуль `sqlite3` у `SqliteBidPersistenceService` | Тести схеми та CRUD на тимчасовому сховищі |
 | JUnit запускає перевірки; `specs/004-mvc-bid-management/tasks.md` | `pytest`, залежність тестів у `requirements.txt` | Одна команда `python -m pytest` |
 | `target/onlineauction.db` є локальним сховищем; `README.md`, `specs/004-mvc-bid-management/quickstart.md` | `data/onlineauction.db`, `data/` у `.gitignore` | Тест шляху/створення ізольованого сховища та ручна перевірка `.gitignore` |
@@ -280,31 +323,31 @@
 
 | Поведінка Java-версії та джерело | Де реалізувати в Python | Чим перевірити |
 |---|---|---|
-| `GET /api/onlineauction`: повертає всі ставки або `[]`, успіх `200`; `specs/004-mvc-bid-management/contracts/http-api.md` | `FlaskWebServer` → `OnlineAuctionController` → `Lot` | Успішний тест для порожнього й заповненого сховища; відмова сховища `500` |
-| `POST /api/onlineauction`: додає ставку, успіх `201`; невалідні дані `400`; `specs/004-mvc-bid-management/contracts/http-api.md` | Той самий MVC-потік через `Lot.addBid` | Успішний тест, тест відмови `400`, тест помилки сховища `500` |
-| `PUT /api/onlineauction/{id}`: виправляє дозволені поля, успіх `200`; відмови `400/404/409`; `specs/004-mvc-bid-management/contracts/http-api.md` | Той самий MVC-потік через `Lot.updateBid` | Успішний тест і тести кожного статусу відмови |
-| `DELETE /api/onlineauction/{id}`: видаляє дозволену ставку, успіх `200`; відмови `404/409`; `specs/004-mvc-bid-management/contracts/http-api.md` | Той самий MVC-потік через `Lot.deleteBid` | Успішний тест і тести відсутньої/найвищої ставки |
+| `GET /api/onlineauction`: повертає всі ставки або `[]` у порядку додавання (`ORDER BY row_id`), успіх `200`; `specs/004-mvc-bid-management/contracts/http-api.md` | `FlaskWebServer` → `OnlineAuctionController` → `Lot` | Тест успіху для порожнього й заповненого сховища з перевіркою порядку та тест кожного коду відмови з HTTP-статусом і текстом |
+| `POST /api/onlineauction`: додає ставку, успіх `201`; невалідні дані `400`; суму розбирає як `Decimal`, час задає сервер; `specs/004-mvc-bid-management/contracts/http-api.md` | Той самий MVC-потік через `Lot.addBid` | Тест успіху перевіряє точну суму й ISO-час без часового поясу у сховищі та відповіді; тести відмов перевіряють код і текст |
+| `PUT /api/onlineauction/{id}`: виправляє дозволені поля, успіх `200`; відмови `400/404/409`; `specs/004-mvc-bid-management/contracts/http-api.md` | Той самий MVC-потік через `Lot.updateBid` | Тест успіху й окремий тест кожного коду відмови з HTTP-статусом і текстом |
+| `DELETE /api/onlineauction/{id}`: видаляє дозволену ставку, успіх `200`; відмови `404/409`; `specs/004-mvc-bid-management/contracts/http-api.md` | Той самий MVC-потік через `Lot.deleteBid` | Тест успіху й окремий тест кожного коду відмови з HTTP-статусом і текстом |
 
 #### Правила перевірки даних і відмови моделі
 
-| Поведінка Java-версії та джерело | Де реалізувати в Python | Чим перевірити |
+| Поведінка Java-версії та джерело | Де реалізувати в Python | Тест (один на правило): відмова, повідомлення й незмінність моделі/сховища |
 |---|---|---|
-| `AuctionParticipant.participantId` не може бути порожнім; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction_participant.py` | Параметризований тест конструктора |
-| `AuctionParticipant.displayName` не може бути порожнім; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction_participant.py` | Параметризований тест конструктора |
+| `AuctionParticipant.participantId` не може бути порожнім; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction_participant.py` | Тест відмови конструктора |
+| `AuctionParticipant.displayName` не може бути порожнім; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction_participant.py` | Тест відмови конструктора |
 | `AcquiringService.merchantId` не може бути порожнім; `docs/crc.xlsx`, `docs/class.mmd` | `onlineauction/acquiring_service.py` | Тест конструктора |
 | `Lot.lotId` не може бути порожнім; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/lot.py` | Тест конструктора |
 | `Lot.description` не може бути порожнім; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/lot.py` | Тест конструктора |
-| `Lot.startingPrice` обов’язкова й не може бути від’ємною; нуль дозволений; `specs/004-mvc-bid-management/data-model.md`, `docs/class.mmd` | `onlineauction/lot.py` | Параметризовані тести конструктора |
+| `Lot.startingPrice` типу `decimal.Decimal` є обов’язковою й не може бути від’ємною; нуль дозволений; `specs/004-mvc-bid-management/data-model.md`, `docs/class.mmd` | `onlineauction/lot.py` | Тест відмови конструктора |
 | Залежність `IBidPersistenceService` у `Lot` обов’язкова; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/lot.py` | Тест конструктора без залежності |
 | `Auction.auctionId` не може бути порожнім; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | Тест конструктора |
 | `Auction.lot` обов’язковий; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | Тест конструктора |
 | `Auction.startTime` обов’язковий; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | Тест конструктора |
 | `Auction.endTime` обов’язковий; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | Тест конструктора |
 | `Auction.startTime` має бути раніше `endTime`; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | Тести рівних і зворотних меж |
-| `Auction.minimumIncrement` обов’язковий і не від’ємний; нуль дозволений; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | Параметризовані тести конструктора |
+| `Auction.minimumIncrement` типу `decimal.Decimal` обов’язковий і не від’ємний; нуль дозволений; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | Тест відмови конструктора |
 | `Auction.acquiringService` обов’язковий; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py` | Тест конструктора |
 | `Bid.bidId` не може бути порожнім; `specs/003-sqlite-auction-persistence/spec.md`, `docs/class.mmd` | `onlineauction/bid.py` | Тест конструктора |
-| `Bid.amount` обов’язкова й не від’ємна; нуль дозволений для об’єкта домену; `specs/003-sqlite-auction-persistence/spec.md`, `docs/class.mmd` | `onlineauction/bid.py` | Параметризовані тести конструктора |
+| `Bid.amount` типу `decimal.Decimal` обов’язкова й не від’ємна; нуль дозволений для об’єкта домену; `specs/003-sqlite-auction-persistence/spec.md`, `docs/class.mmd` | `onlineauction/bid.py` | Тест відмови конструктора |
 | `Bid.submittedAt` обов’язковий; `specs/003-sqlite-auction-persistence/spec.md`, `docs/class.mmd` | `onlineauction/bid.py` | Тест конструктора |
 | `Bid.bidder` обов’язковий; `specs/003-sqlite-auction-persistence/spec.md`, `docs/class.mmd` | `onlineauction/bid.py` | Тест конструктора |
 | `BidRecord.bidId` непорожній; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_record.py` | Тест запису |
@@ -313,22 +356,22 @@
 | `BidRecord.submittedAt` не null; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_record.py` | Тест запису |
 | `BidRecord.bidderId` не null; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_record.py` | Тест запису |
 | `BidRecord.bidderName` не null; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_record.py` | Тест запису |
-| `BidOperationResult` вимагає ненульові `failure` і `message` та узгоджену причину успіху/відмови; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_operation_result.py` | Тести кожного некоректного результату |
-| `Seller` створює аукціон, подає на модерацію або знімає лише власний лот; `specs/002-online-auction-prototype/spec.md`, `docs/crc.xlsx` | `onlineauction/seller.py` | Тести чужого, відсутнього та власного лоту |
-| `Bidder.placeBid` вимагає аукціон; `Auction.placeBid` вимагає учасника; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/bidder.py`, `onlineauction/auction.py` | Тести відмови та незмінності стану |
-| Ставка приймається лише в `ACTIVE`; інший стан не змінюється; `specs/002-online-auction-prototype/spec.md`, `docs/state.mmd` | `onlineauction/auction.py` | Параметризований тест станів |
-| Час ставки обов’язковий і включає обидві межі `startTime` та `endTime`; `specs/002-online-auction-prototype/spec.md`, `docs/state.mmd` | `onlineauction/auction.py` | Тести граничних дат і відмови |
-| Перша ставка не нижча за стартову, наступна — за найвищу плюс `minimumIncrement`; `specs/002-online-auction-prototype/spec.md`, `docs/state.mmd` | `onlineauction/auction.py` | Тести мінімальної суми та незмінності колекції |
+| `BidOperationResult` вимагає ненульові `failure` і `message` та узгоджену причину успіху/відмови; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/bid_operation_result.py` | Тест відмови для некоректного результату |
+| `Seller` створює аукціон, подає на модерацію або знімає лише власний лот; `specs/002-online-auction-prototype/spec.md`, `docs/crc.xlsx` | `onlineauction/seller.py` | Тест відмови для правила власності лоту |
+| `Bidder.placeBid` вимагає аукціон; `Auction.placeBid` вимагає учасника; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/bidder.py`, `onlineauction/auction.py` | Тест відмови з перевіркою незмінності стану |
+| Ставка приймається лише в `ACTIVE`; інший стан не змінюється; `specs/002-online-auction-prototype/spec.md`, `docs/state.mmd` | `onlineauction/auction.py` | Тест відмови для неактивного стану |
+| Час ставки обов’язковий і включає обидві межі `startTime` та `endTime`; `specs/002-online-auction-prototype/spec.md`, `docs/state.mmd` | `onlineauction/auction.py` | Тест відмови для часу поза межами |
+| Перша ставка не нижча за стартову, наступна — за найвищу плюс `minimumIncrement`; `specs/002-online-auction-prototype/spec.md`, `docs/state.mmd` | `onlineauction/auction.py` | Тест відмови з незмінністю колекції |
 | `Seller`/`Moderator` не виконують операцію для відсутнього лоту; `specs/002-online-auction-prototype/spec.md`, `docs/crc.xlsx` | `onlineauction/seller.py`, `onlineauction/moderator.py` | Тести відмови без зміни історії |
 | Причина відхилення аукціону не може бути порожньою; `specs/002-online-auction-prototype/spec.md`, `docs/class.mmd` | `onlineauction/auction.py`, `onlineauction/moderator.py` | Тест винятку й погодженої зміни `reviewedAuctions` |
 | `Lot.addBid` вимагає наявну ставку й учасника; `specs/004-mvc-bid-management/data-model.md` | `onlineauction/lot.py` | Тести відмови без запису у сховище/колекцію |
 | Web-додавання вимагає непорожній `bidId`; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/lot.py` | Тест відмови; API повертає `400` |
 | Web-додавання вимагає непорожній `bidderId`; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/lot.py` | Тест відмови; API повертає `400` |
 | Web-додавання вимагає непорожній `bidderName`; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/lot.py` | Тест відмови; API повертає `400` |
-| Web-додавання вимагає числову суму `amount > 0` і `amount >= startingPrice`; `specs/004-mvc-bid-management/spec.md`, `README.md` | `onlineauction/lot.py` | Тести меж і відсутності змін моделі/сховища |
+| Web-додавання вимагає числову суму `amount > 0` і `amount >= startingPrice`; `specs/004-mvc-bid-management/spec.md`, `README.md` | `onlineauction/lot.py` | Тест відмови з повідомленням і незмінністю моделі/сховища |
 | Web-додавання відхиляє повторний `bidId`; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/lot.py` та сервіс | Тест дубліката з незмінністю обох рівнів стану |
-| Виправлення/видалення вимагають наявний `bidId`; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/lot.py` | Тести `NOT_FOUND` і незмінності стану |
-| Найвищу ставку не можна виправити чи видалити; за рівності захищається ставка, обрана `getHighestBid()`; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/data-model.md` | `onlineauction/lot.py` | Тести відмови без змін SQLite та колекції |
+| Виправлення/видалення вимагають наявний `bidId`; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/lot.py` | Тест відмови `NOT_FOUND` з незмінністю стану |
+| Найвищу ставку не можна виправити чи видалити; за рівності захищається ставка, обрана `getHighestBid()`; `specs/004-mvc-bid-management/spec.md`, `specs/004-mvc-bid-management/data-model.md` | `onlineauction/lot.py` | Тест відмови без змін SQLite та колекції |
 | Виправлення змінює лише суму й учасника; `bidId` і `submittedAt` незмінні; `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/lot.py` | Успішний тест із порівнянням незмінних полів |
 | Невалідний JSON, зайві поля та неправильні JSON-типи відхиляються; `specs/004-mvc-bid-management/contracts/http-api.md` | `onlineauction/flask_web_server.py` | Тести `400` і відсутності побічних змін |
 
@@ -339,12 +382,11 @@
 - **SC-001**: У 100% перевірених сценаріїв результат доменної операції,
   український текст повідомлення та стан аукціону/ставок відповідають
   зафіксованій поведінці Java-коду.
-- **SC-002**: Усі 4 наявні операції перегляду й керування ставками мають
-  перевірений успішний результат і результат відмови; решта наявних категорій
-  відмов також покриті.
-- **SC-003**: Кожне правило перевірки з таблиці має автоматизований тест;
-  відмови не змінюють стан, крім окремо задокументованої поведінки
-  `Moderator.reject(...)`.
+- **SC-002**: Кожен із 4 наявних HTTP-маршрутів має тест успіху та тест кожного
+  коду відмови з перевіркою HTTP-статусу й тексту повідомлення.
+- **SC-003**: Кожне правило перевірки з таблиці має один тест відмови з
+  перевіркою повідомлення та незмінності стану моделі й сховища, крім окремо
+  задокументованої поведінки `Moderator.reject(...)`.
 - **SC-004**: Увесь автоматизований набір запускається однією задокументованою
   командою за відсутності постійного файлу даних.
 - **SC-005**: Користувач може виконати всі наявні сценарії перегляду та
@@ -354,9 +396,10 @@
 
 - Найбільший наявний номер специфікації — 004; міграція оформлюється як задача
   005, не змінюючи завершені специфікації 001–004.
-- На момент створення специфікації файлу `target/onlineauction.db` немає.
-  Якщо він з’явиться до міграції, наявні дані переносяться до нового шляху, а
-  не скидаються.
+- На момент створення специфікації файлів `target/onlineauction.db` і
+  `data/onlineauction.db` немає. Якщо до реалізації з’явиться лише старий файл,
+  розробник одноразово переміщує його до нового шляху без зміни вмісту; код
+  застосунку не містить логіки міграції чи злиття баз.
 - Нинішня Java-версія не має активних консольних демонстраційних сценаріїв:
   `Main` запускає лише сервер, тому їх не додають назад.
 - Уточнення розробника: зберігаються доменні, MVC-класи, сервісні протоколи й
