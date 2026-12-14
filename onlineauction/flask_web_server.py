@@ -3,6 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from flask import Flask, request, jsonify, send_from_directory, Response
+from werkzeug.serving import make_server
 
 from .web_server_startup_exception import WebServerStartupException
 
@@ -27,21 +28,36 @@ class FlaskWebServer:
         static_folder = Path(__file__).resolve().parent / "static"
         self.app = Flask(__name__, static_folder=str(static_folder), static_url_path="")
         self.controller = None
+        self.server = None
 
     def start(self, controller, port: int):
         if controller is None:
             raise ValueError("Контролер не може бути null")
-        self.controller = controller
-        self._register_routes()
+        self.register_routes(controller)
         try:
-            self.app.run(host="localhost", port=port, debug=False, use_reloader=False)
-        except Exception as exc:
+            self.server = make_server("localhost", port, self.app)
+        except OSError as exc:
             raise WebServerStartupException("Не вдалося прив’язати вебсервер до порту", exc)
+        print("Вебсервер запущено: http://localhost:8080/")
+        self.server.serve_forever()
 
-    def _register_routes(self):
-        if getattr(self.app, "_onlineauction_routes_registered", False):
-            return
-        self.app._onlineauction_routes_registered = True
+    def bind(self, controller, port: int):
+        if controller is None:
+            raise ValueError("Контролер не може бути null")
+        self.register_routes(controller)
+        try:
+            self.server = make_server("localhost", port, self.app)
+        except OSError as exc:
+            raise WebServerStartupException("Не вдалося прив’язати вебсервер до порту", exc)
+        return self.server
+
+    def serve(self):
+        if self.server is None:
+            raise WebServerStartupException("Вебсервер не прив’язано")
+        self.server.serve_forever()
+
+    def register_routes(self, controller):
+        self.controller = controller
 
         @self.app.route("/", methods=["GET"])
         def index():
@@ -97,29 +113,32 @@ class FlaskWebServer:
 
     def _write_response(self, response):
         body = response.body
-        if isinstance(body, list):
-            encoded_items = []
-            for item in body:
-                amount = item["amount"]
-                amount_marker = f"__decimal__:{format(amount, 'f')}" if isinstance(amount, Decimal) else amount
-                encoded_items.append({
-                    "bidId": item["bidId"],
-                    "amount": amount_marker,
-                    "submittedAt": item["submittedAt"],
-                    "bidderId": item["bidderId"],
-                    "bidderName": item["bidderName"],
-                })
-            text = json.dumps(encoded_items, ensure_ascii=False)
-            text = text.replace(
-                '"__decimal__:', '',
-            ).replace(
-                '"}', '"}',
-            )
-            # Number markers are represented as "__decimal__:125.00"; remove quotes around them.
-            import re
-            text = re.sub(r'"__decimal__:([^"]*)"', r'\1', text)
+        if isinstance(body, (list, dict)):
+            text = self._encode_json(body)
             return Response(text, status=response.status_code, mimetype="application/json")
         return jsonify(body), response.status_code
+
+    def _encode_json(self, value):
+        if isinstance(value, Decimal):
+            return format(value, "f")
+        if value is None:
+            return "null"
+        if value is True:
+            return "true"
+        if value is False:
+            return "false"
+        if isinstance(value, (int, float)):
+            return str(value)
+        if isinstance(value, str):
+            return json.dumps(value, ensure_ascii=False)
+        if isinstance(value, list):
+            return "[" + ",".join(self._encode_json(item) for item in value) + "]"
+        if isinstance(value, dict):
+            return "{" + ",".join(
+                json.dumps(str(key), ensure_ascii=False) + ":" + self._encode_json(item)
+                for key, item in value.items()
+            ) + "}"
+        return json.dumps(str(value), ensure_ascii=False)
 
     def stop(self):
         pass

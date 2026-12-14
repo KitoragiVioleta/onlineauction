@@ -115,29 +115,3 @@ class Auction:
         suffix = f"; прийнятих ставок не змінилося: {len(self.lot.bids)}" if operation == "Подання ставки" else ""
         print(f"Операцію відхилено: {operation}; стан: {self.status.get_label()}; причина: {reason}{suffix}")
 
-    def getAuctionId(self):
-        return self.auction_id
-
-    def getLot(self):
-        return self.lot
-
-    def getStatus(self):
-        return self.status
-
-    def getFinalPrice(self):
-        return self.final_price
-
-    def getWinner(self):
-        return self.winner
-
-    def getRejectionReason(self):
-        return self.rejection_reason
-
-    def submitForModeration(self):
-        return self.submit_for_moderation()
-
-    def placeBid(self, bidder, amount, submitted_at=None):
-        return self.place_bid(bidder, amount, submitted_at)
-
-    def determineWinner(self):
-        return self.determine_winner()

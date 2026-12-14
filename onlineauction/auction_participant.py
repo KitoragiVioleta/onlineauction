@@ -34,10 +34,5 @@ class AuctionParticipant(ABC):
     def get_role(self) -> str:
         raise NotImplementedError
 
-    def getParticipantId(self):
-        return self.participant_id
-
-    def getDisplayName(self):
-        return self.display_name
 
 

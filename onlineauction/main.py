@@ -4,16 +4,21 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from .acquiring_service import AcquiringService
 from .flask_web_server import FlaskWebServer
 from .lot import Lot
 from .sqlite_bid_persistence_service import SqliteBidPersistenceService
 from .online_auction_controller import OnlineAuctionController
 from .online_auction_web_view import OnlineAuctionWebView
-from .bid_persistence_exception import BidPersistenceException
 from .web_server_startup_exception import WebServerStartupException
 
 PORT = 8080
+
+
+def configure_console_encoding():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
 
 
 def is_port_available(port: int) -> bool:
@@ -28,6 +33,7 @@ def is_port_available(port: int) -> bool:
 
 
 def run():
+    configure_console_encoding()
     if not is_port_available(PORT):
         print("Не вдалося запустити вебсервер на localhost:8080: порт недоступний", file=sys.stderr)
         return 1
@@ -41,10 +47,11 @@ def run():
         view = OnlineAuctionWebView()
         controller = OnlineAuctionController(lot, view)
         web_server = FlaskWebServer()
-        web_server.start(controller, PORT)
+        web_server.bind(controller, PORT)
         print("Вебсервер запущено: http://localhost:8080/")
+        web_server.serve()
         return 0
-    except (BidPersistenceException, sqlite3.Error) as exc:
+    except sqlite3.Error:
         print("Не вдалося підготувати базу даних SQLite", file=sys.stderr)
         return 1
     except WebServerStartupException:

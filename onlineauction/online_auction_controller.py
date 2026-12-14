@@ -1,7 +1,3 @@
-from decimal import Decimal
-from .bid import Bid
-
-
 class OnlineAuctionController:
     def __init__(self, lot, web_view):
         if lot is None:
@@ -15,12 +11,14 @@ class OnlineAuctionController:
         return self.web_view.read(self.lot.read_bids())
 
     def add_bid(self, bid_id, amount, bidder_id, bidder_name):
-        candidate = Bid.request(bid_id, amount, bidder_id, bidder_name)
-        return self.web_view.added(self.lot.add_bid(candidate))
+        return self.web_view.added(
+            self.lot.add_bid(bid_id, amount, bidder_id, bidder_name)
+        )
 
     def update_bid(self, bid_id, amount, bidder_id, bidder_name):
-        candidate = Bid.request(bid_id, amount, bidder_id, bidder_name)
-        return self.web_view.updated(self.lot.update_bid(bid_id, candidate))
+        return self.web_view.updated(
+            self.lot.update_bid(bid_id, amount, bidder_id, bidder_name)
+        )
 
     def delete_bid(self, bid_id):
         return self.web_view.deleted(self.lot.delete_bid(bid_id))

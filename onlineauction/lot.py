@@ -49,22 +49,26 @@ class Lot:
         except BidPersistenceException:
             return BidOperationResult.failure(Failure.STORAGE_ERROR, "Не вдалося прочитати збережені ставки")
 
-    def add_bid(self, *args):
-        if len(args) == 1:
-            candidate = args[0]
+    def add_bid(self, first=None, amount=None, bidder_id=None, bidder_name=None):
+        if amount is None and bidder_id is None and bidder_name is None:
+            candidate = first
             if candidate is None or candidate.bidder is None:
                 return BidOperationResult.failure(Failure.INVALID_DATA, "Дані ставки є обов’язковими")
-            return self.add_bid(candidate.bid_id, candidate.amount, candidate.bidder.participant_id, candidate.bidder.display_name)
-        if len(args) == 3:
-            amount, submitted_at, bidder = args
-            bid = Bid(str(__import__("uuid").uuid4()), amount, submitted_at, bidder)
+            return self.add_bid(
+                candidate.bid_id,
+                candidate.amount,
+                candidate.bidder.participant_id,
+                candidate.bidder.display_name,
+            )
+        if bidder_name is None and hasattr(bidder_id, "participant_id"):
+            bid = Bid(str(__import__("uuid").uuid4()), first, amount, bidder_id)
             try:
                 self.bid_persistence_service.save_bid(self.lot_id, bid)
                 self.bids.append(bid)
                 return bid
             except BidPersistenceException:
                 raise
-        bid_id, amount, bidder_id, bidder_name = args
+        bid_id = first
         validation_message = self.validate_bid_fields(amount, bidder_id, bidder_name)
         if validation_message:
             return BidOperationResult.failure(Failure.INVALID_DATA, validation_message)
@@ -80,13 +84,12 @@ class Lot:
         except BidPersistenceException:
             return BidOperationResult.failure(Failure.STORAGE_ERROR, "Не вдалося зберегти ставку")
 
-    def update_bid(self, bid_id: str, *args):
-        if len(args) == 1:
-            candidate = args[0]
+    def update_bid(self, bid_id: str, amount=None, bidder_id=None, bidder_name=None):
+        if bidder_id is None and bidder_name is None:
+            candidate = amount
             if candidate is None or candidate.bidder is None:
                 return BidOperationResult.failure(Failure.INVALID_DATA, "Дані ставки є обов’язковими")
             return self.update_bid(bid_id, candidate.amount, candidate.bidder.participant_id, candidate.bidder.display_name)
-        amount, bidder_id, bidder_name = args
         index = self.find_bid_index(bid_id)
         if index < 0:
             return BidOperationResult.failure(Failure.NOT_FOUND, "Ставку не знайдено")
@@ -145,29 +148,3 @@ class Lot:
             return "Сума ставки не може бути нижчою за стартову ціну лоту"
         return None
 
-    def getLotId(self):
-        return self.lot_id
-
-    def getDescription(self):
-        return self.description
-
-    def getStartingPrice(self):
-        return self.starting_price
-
-    def getBids(self):
-        return tuple(self.bids)
-
-    def getHighestBid(self):
-        return self.get_highest_bid()
-
-    def readBids(self):
-        return self.read_bids()
-
-    def addBid(self, *args):
-        return self.add_bid(*args)
-
-    def updateBid(self, *args):
-        return self.update_bid(*args)
-
-    def deleteBid(self, bid_id):
-        return self.delete_bid(bid_id)

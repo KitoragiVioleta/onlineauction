@@ -103,20 +103,3 @@ class SqliteBidPersistenceService:
             self.connection.rollback()
             raise BidPersistenceException("Не вдалося видалити ставку", exc)
 
-    def clearBids(self):
-        return self.clear_bids()
-
-    def saveBid(self, lot_id, bid):
-        return self.save_bid(lot_id, bid)
-
-    def findAllBids(self):
-        return self.find_all_bids()
-
-    def bidIdExists(self, bid_id):
-        return self.bid_id_exists(bid_id)
-
-    def updateBid(self, bid_id, amount, bidder_id, bidder_name):
-        return self.update_bid(bid_id, amount, bidder_id, bidder_name)
-
-    def deleteBid(self, bid_id):
-        return self.delete_bid(bid_id)

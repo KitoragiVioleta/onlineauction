@@ -32,3 +32,26 @@ def test_update_and_delete_highest_are_forbidden(persistence):
     assert updated.failure == Failure.CHANGE_FORBIDDEN
     deleted = lot.delete_bid("bid-1")
     assert deleted.failure == Failure.CHANGE_FORBIDDEN
+
+
+def test_lot_works_with_fake_persistence_without_sqlite():
+    class FakePersistence:
+        def __init__(self):
+            self.records = []
+        def find_all_bids(self):
+            return list(self.records)
+        def bid_id_exists(self, bid_id):
+            return any(record.bid_id == bid_id for record in self.records)
+        def save_bid(self, lot_id, bid):
+            from onlineauction.bid_record import BidRecord
+            self.records.append(BidRecord.from_bid(lot_id, bid))
+        def update_bid(self, bid_id, amount, bidder_id, bidder_name):
+            return True
+        def delete_bid(self, bid_id):
+            return True
+
+    fake = FakePersistence()
+    lot = Lot("lot-1", "Годинник", Decimal("100"), fake)
+    result = lot.add_bid("bid-1", Decimal("125"), "bidder-1", "Олена")
+    assert result.successful
+    assert len(fake.records) == 1

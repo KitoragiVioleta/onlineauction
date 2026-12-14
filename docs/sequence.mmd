@@ -1,30 +1,54 @@
 sequenceDiagram
-  actor Користувач
-  participant Сторінка
-  participant FlaskWebServer
-  participant OnlineAuctionController
-  participant Lot
-  participant SqliteBidPersistenceService
-  participant SQLite
+  box view
+    actor Користувач
+    participant WebPage
+  end
+  box infrastructure
+    participant FlaskWebServer
+    participant SqliteBidPersistenceService
+    participant SQLite
+  end
+  box controller
+    participant OnlineAuctionController
+  end
+  box model
+    participant Lot
+    participant Bid
+  end
 
-  Користувач->>Сторінка: Відкрити localhost:8080
-  Сторінка->>FlaskWebServer: GET /api/onlineauction
+  Користувач->>WebPage: Відкрити localhost:8080
+  WebPage->>FlaskWebServer: GET /api/onlineauction
   FlaskWebServer->>OnlineAuctionController: read_bids()
   OnlineAuctionController->>Lot: read_bids()
   Lot->>SqliteBidPersistenceService: find_all_bids()
   SqliteBidPersistenceService->>SQLite: SELECT ... ORDER BY row_id
-  SQLite-->>SqliteBidPersistenceService: записи bids
+  SQLite-->>SqliteBidPersistenceService: BidRecord[]
   SqliteBidPersistenceService-->>Lot: BidRecord[]
   Lot-->>OnlineAuctionController: BidOperationResult
-  OnlineAuctionController-->>FlaskWebServer: OnlineAuctionWebResponse
-  FlaskWebServer-->>Користувач: HTTP 200 або 500 з JSON
+  OnlineAuctionController-->>FlaskWebServer: 200 або 500
 
-  Користувач->>Сторінка: Додати або виправити ставку
-  Сторінка->>FlaskWebServer: POST або PUT JSON
-  FlaskWebServer->>OnlineAuctionController: add_bid/update_bid
-  OnlineAuctionController->>Lot: модельна операція
-  Lot->>SqliteBidPersistenceService: перевірка або INSERT/UPDATE
-  SqliteBidPersistenceService->>SQLite: SQL-транзакція
+  Користувач->>WebPage: Додати ставку
+  WebPage->>FlaskWebServer: POST /api/onlineauction JSON
+  FlaskWebServer->>OnlineAuctionController: add_bid(...)
+  OnlineAuctionController->>Lot: add_bid(candidate)
+  Lot->>Bid: перевірка даних
+  Lot->>SqliteBidPersistenceService: bid_id_exists/save_bid
+  SqliteBidPersistenceService->>SQLite: SELECT/INSERT
   SQLite-->>Lot: успіх або помилка
-  Lot-->>FlaskWebServer: BidOperationResult
-  FlaskWebServer-->>Користувач: HTTP 201/200/400/404/409/500
+  Lot-->>FlaskWebServer: 201 або 400/500
+
+  Користувач->>WebPage: Виправити ставку
+  WebPage->>FlaskWebServer: PUT /api/onlineauction/{id} JSON
+  FlaskWebServer->>OnlineAuctionController: update_bid(...)
+  OnlineAuctionController->>Lot: update_bid(...)
+  Lot->>SqliteBidPersistenceService: update_bid(...)
+  SqliteBidPersistenceService->>SQLite: UPDATE bids
+  Lot-->>FlaskWebServer: 200/400/404/409/500
+
+  Користувач->>WebPage: Видалити ставку
+  WebPage->>FlaskWebServer: DELETE /api/onlineauction/{id}
+  FlaskWebServer->>OnlineAuctionController: delete_bid(...)
+  OnlineAuctionController->>Lot: delete_bid(...)
+  Lot->>SqliteBidPersistenceService: delete_bid(...)
+  SqliteBidPersistenceService->>SQLite: DELETE FROM bids
+  Lot-->>FlaskWebServer: 200/404/409/500
