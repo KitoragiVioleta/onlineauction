@@ -8,14 +8,14 @@ database "SQLite data/onlineauction.db" as db
 
 package "view" {
   component "index.html / script.js / style.css" as page
-  component "OnlineAuctionWebView" as view
+  component "OnlineAuctionWebView" as webView
   component "OnlineAuctionWebResponse" as response
 }
 package "controller" {
-  component "OnlineAuctionController" as controller
+  component "OnlineAuctionController" as auctionController
 }
 package "model" {
-  component "Lot, Bid, Auction, Bidder" as model
+  component "Lot, Bid, Auction, Bidder" as domainModel
   interface "IBidPersistenceService" as persistence
 }
 package "infrastructure" {
@@ -29,14 +29,14 @@ package "infrastructure" {
 page --> web : HTTP + JSON
 flask ..|> webserver
 web --> flask : чотири API-маршрути
-flask --> controller
-controller --> model
-controller --> view
-view --> response
-model --> persistence
+flask --> auctionController
+auctionController --> domainModel
+auctionController --> webView
+webView --> response
+domainModel --> persistence
 sqlite ..|> persistence
 sqlite --> db : стандартний sqlite3
 main --> flask : ручне зв'язування
 main --> sqlite
-main --> model
+main --> domainModel
 @enduml

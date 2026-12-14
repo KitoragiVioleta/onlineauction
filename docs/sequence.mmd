@@ -1,80 +1,123 @@
 sequenceDiagram
+  actor Користувач
   box view
-    actor Користувач
-    participant WebPage
+    participant WebPage as WebPage (index.html, script.js)
     participant OnlineAuctionWebView
-  end
-  box infrastructure
-    participant FlaskWebServer
-    participant SqliteBidPersistenceService
-    participant SQLite
   end
   box controller
     participant OnlineAuctionController
   end
   box model
     participant Lot
-    participant Bid
+  end
+  box infrastructure
+    participant main
+    participant FlaskWebServer
+    participant SqliteBidPersistenceService
+    participant SQLite as SQLite (data/onlineauction.db)
   end
 
-  participant Main
-
-  Main->>Main: перевірити порт 8080
-  alt Порт зайнятий
-    Main-->>Користувач: код 1; порт недоступний
-  else Порт вільний
-    Main->>SQLite: створити sqlite3-з'єднання
-    Main->>SqliteBidPersistenceService: new(connection)
-    SqliteBidPersistenceService->>SQLite: ініціалізувати таблицю bids
-    Main->>Lot: new(lot_id, description, starting_price, persistence)
-    Main->>OnlineAuctionWebView: new()
-    Main->>OnlineAuctionController: new(lot, web_view)
-    Main->>FlaskWebServer: bind(controller, 8080)
-    Main->>Користувач: Вебсервер запущено: http://localhost:8080/
+  Note over main,SQLite: Запуск застосунку
+  Користувач->>main: python -m onlineauction.main
+  main->>main: is_port_available(8080)
+  alt порт зайнятий
+    main-->>Користувач: Не вдалося запустити вебсервер на localhost:8080: порт недоступний (код 1)
+  else порт вільний
+    main->>SQLite: sqlite3.connect(data/onlineauction.db)
+    main->>SqliteBidPersistenceService: SqliteBidPersistenceService(connection)
+    SqliteBidPersistenceService->>SQLite: CREATE TABLE IF NOT EXISTS bids
+    main->>Lot: Lot("lot-1", "Вінтажний годинник", Decimal("100.00"), persistence)
+    Lot->>SqliteBidPersistenceService: find_all_bids()
+    SqliteBidPersistenceService-->>Lot: list[BidRecord]
+    main->>OnlineAuctionWebView: OnlineAuctionWebView()
+    main->>OnlineAuctionController: OnlineAuctionController(lot, web_view)
+    main->>FlaskWebServer: bind(controller, 8080)
+    main-->>Користувач: Вебсервер запущено: http://localhost:8080/
+    main->>FlaskWebServer: serve()
   end
 
-  Користувач->>WebPage: Відкрити localhost:8080
+  Note over Користувач,SQLite: Перегляд ставок
+  Користувач->>WebPage: відкрити http://localhost:8080/
   WebPage->>FlaskWebServer: GET /api/onlineauction
   FlaskWebServer->>OnlineAuctionController: read_bids()
   OnlineAuctionController->>Lot: read_bids()
   Lot->>SqliteBidPersistenceService: find_all_bids()
   SqliteBidPersistenceService->>SQLite: SELECT ... ORDER BY row_id
-  SQLite-->>SqliteBidPersistenceService: BidRecord[]
-  SqliteBidPersistenceService-->>Lot: BidRecord[]
+  SQLite-->>SqliteBidPersistenceService: рядки bids
+  SqliteBidPersistenceService-->>Lot: list[BidRecord]
   Lot-->>OnlineAuctionController: BidOperationResult
-  OnlineAuctionController-->>FlaskWebServer: 200 або 500
+  OnlineAuctionController->>OnlineAuctionWebView: read(result)
+  OnlineAuctionWebView-->>OnlineAuctionController: OnlineAuctionWebResponse(200 або 500)
+  OnlineAuctionController-->>FlaskWebServer: OnlineAuctionWebResponse
+  FlaskWebServer-->>WebPage: 200 [BidView...] або 500 {message}
+  WebPage-->>Користувач: таблиця ставок
 
-  Користувач->>WebPage: Додати ставку
-  WebPage->>FlaskWebServer: POST /api/onlineauction JSON
-  FlaskWebServer->>OnlineAuctionController: add_bid(...)
-  OnlineAuctionController->>Lot: add_bid(candidate)
-  Lot->>Bid: перевірка даних
-  Lot->>SqliteBidPersistenceService: bid_id_exists/save_bid
-  SqliteBidPersistenceService->>SQLite: SELECT/INSERT
-  SQLite-->>Lot: успіх або помилка
-  Lot-->>FlaskWebServer: 201 або 400/500
-
-  Користувач->>WebPage: Виправити ставку
-  WebPage->>FlaskWebServer: PUT /api/onlineauction/{id} JSON
-  FlaskWebServer->>OnlineAuctionController: update_bid(...)
-  OnlineAuctionController->>Lot: update_bid(...)
-  Lot->>SqliteBidPersistenceService: update_bid(...)
-  SqliteBidPersistenceService->>SQLite: UPDATE bids
-  alt Найвища ставка
-    Lot-->>OnlineAuctionController: 409 Найвищу ставку не можна виправити
-  else Ставка дозволена
-    Lot-->>OnlineAuctionController: 200 Ставку успішно виправлено
-  else Не знайдено або помилка сховища
-    Lot-->>OnlineAuctionController: 404 або 500
+  Note over Користувач,SQLite: Додавання ставки
+  Користувач->>WebPage: заповнити форму, «Додати ставку»
+  WebPage->>FlaskWebServer: POST /api/onlineauction {bidId, amount, bidderId, bidderName}
+  alt некоректний JSON
+    FlaskWebServer->>OnlineAuctionController: invalid_request()
+    OnlineAuctionController->>OnlineAuctionWebView: invalid_request()
+    OnlineAuctionWebView-->>OnlineAuctionController: 400 {message}
+    OnlineAuctionController-->>FlaskWebServer: OnlineAuctionWebResponse
+  else коректний JSON
+    FlaskWebServer->>OnlineAuctionController: add_bid(bid_id, amount, bidder_id, bidder_name)
+    OnlineAuctionController->>Lot: add_bid(bid_id, amount, bidder_id, bidder_name)
+    Lot->>Lot: validate_bid_fields(amount, bidder_id, bidder_name)
+    alt дані некоректні або bidId уже існує
+      Lot-->>OnlineAuctionController: BidOperationResult(INVALID_DATA)
+    else дані коректні
+      Lot->>SqliteBidPersistenceService: bid_id_exists(bid_id)
+      Lot->>SqliteBidPersistenceService: save_bid(lot_id, bid)
+      SqliteBidPersistenceService->>SQLite: INSERT INTO bids
+      Lot-->>OnlineAuctionController: BidOperationResult(успіх)
+    end
+    OnlineAuctionController->>OnlineAuctionWebView: added(result)
+    OnlineAuctionWebView-->>OnlineAuctionController: 201, 400 або 500 {message}
+    OnlineAuctionController-->>FlaskWebServer: OnlineAuctionWebResponse
   end
-  OnlineAuctionController->>OnlineAuctionWebView: перетворити результат
-  OnlineAuctionWebView-->>FlaskWebServer: HTTP-відповідь
-  FlaskWebServer-->>WebPage: 200/400/404/409/500 з JSON
+  FlaskWebServer-->>WebPage: JSON-відповідь
+  WebPage->>FlaskWebServer: GET /api/onlineauction (після успіху)
+  WebPage-->>Користувач: повідомлення про успіх або відмову
 
-  Користувач->>WebPage: Видалити ставку
+  Note over Користувач,SQLite: Виправлення ставки
+  Користувач->>WebPage: «Змінити»
+  WebPage->>FlaskWebServer: PUT /api/onlineauction/{id} {amount, bidderId, bidderName}
+  FlaskWebServer->>OnlineAuctionController: update_bid(bid_id, amount, bidder_id, bidder_name)
+  OnlineAuctionController->>Lot: update_bid(bid_id, amount, bidder_id, bidder_name)
+  alt ставку не знайдено
+    Lot-->>OnlineAuctionController: BidOperationResult(NOT_FOUND)
+  else найвища ставка
+    Lot-->>OnlineAuctionController: BidOperationResult(CHANGE_FORBIDDEN)
+  else дані некоректні
+    Lot-->>OnlineAuctionController: BidOperationResult(INVALID_DATA)
+  else дозволено
+    Lot->>SqliteBidPersistenceService: update_bid(bid_id, amount, bidder_id, bidder_name)
+    SqliteBidPersistenceService->>SQLite: UPDATE bids
+    Lot-->>OnlineAuctionController: BidOperationResult(успіх)
+  end
+  OnlineAuctionController->>OnlineAuctionWebView: updated(result)
+  OnlineAuctionWebView-->>OnlineAuctionController: 200, 400, 404, 409 або 500 {message}
+  OnlineAuctionController-->>FlaskWebServer: OnlineAuctionWebResponse
+  FlaskWebServer-->>WebPage: JSON-відповідь
+  WebPage-->>Користувач: повідомлення, таблиця оновлюється лише після успіху
+
+  Note over Користувач,SQLite: Видалення ставки
+  Користувач->>WebPage: «Видалити»
   WebPage->>FlaskWebServer: DELETE /api/onlineauction/{id}
-  FlaskWebServer->>OnlineAuctionController: delete_bid(...)
-  OnlineAuctionController->>Lot: delete_bid(...)
-  Lot->>SqliteBidPersistenceService: delete_bid(...)
-  SqliteBidPersistenceService->>SQLite: DELETE FROM bids
-  Lot-->>FlaskWebServer: 200/404/409/500
+  FlaskWebServer->>OnlineAuctionController: delete_bid(bid_id)
+  OnlineAuctionController->>Lot: delete_bid(bid_id)
+  alt ставку не знайдено
+    Lot-->>OnlineAuctionController: BidOperationResult(NOT_FOUND)
+  else найвища ставка
+    Lot-->>OnlineAuctionController: BidOperationResult(CHANGE_FORBIDDEN)
+  else дозволено
+    Lot->>SqliteBidPersistenceService: delete_bid(bid_id)
+    SqliteBidPersistenceService->>SQLite: DELETE FROM bids
+    Lot-->>OnlineAuctionController: BidOperationResult(успіх)
+  end
+  OnlineAuctionController->>OnlineAuctionWebView: deleted(result)
+  OnlineAuctionWebView-->>OnlineAuctionController: 200, 404, 409 або 500 {message}
+  OnlineAuctionController-->>FlaskWebServer: OnlineAuctionWebResponse
+  FlaskWebServer-->>WebPage: JSON-відповідь
+  WebPage-->>Користувач: повідомлення, таблиця оновлюється лише після успіху

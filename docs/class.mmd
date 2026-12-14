@@ -1,42 +1,49 @@
 classDiagram
 namespace model {
   class AuctionParticipant {
+    <<abstract>>
     -participant_id: str
     -display_name: str
-    +__init__(participant_id: str, display_name: str)
-    +require_text(value: str, field: str)
+    +get_role() str
+    +require_text(value: str, field: str)$ str
   }
   class Seller {
-    -lots: tuple
+    -lots: list
     -lot_creation_callback
-    +can_perform(lot)
-    +create_lot(lot_id: str, description: str, starting_price)
-    +create_auction(auction_id: str, lot, start_time, end_time, minimum_increment, acquiring_service)
+    +get_role() str
+    +can_perform(lot) bool
+    +create_lot(lot_id: str, description: str, starting_price: Decimal) Lot
+    +create_auction(auction_id: str, lot, start_time, end_time, minimum_increment: Decimal, acquiring_service) Auction
     +submit_for_moderation(auction)
     +withdraw(auction)
+    +get_lots() tuple
   }
   class Bidder {
     -submitted_bids: list
-    +place_bid(auction, amount)
+    +get_role() str
+    +can_perform(lot) bool
+    +place_bid(auction, amount: Decimal, submitted_at) bool
     +record_bid(bid)
+    +request(bidder_id: str, bidder_name: str)$ Bidder
   }
   class Moderator {
     -reviewed_auctions: list
-    +can_perform(lot)
+    +get_role() str
+    +can_perform(lot) bool
     +approve(auction)
     +reject(auction, reason=None)
   }
   class ITradingRules {
     <<Protocol>>
-    +can_perform(lot)
+    +can_perform(lot) bool
   }
   class IAcquiringService {
     <<Protocol>>
-    +charge(bidder, amount)
+    +charge(bidder, amount: Decimal)
   }
   class AcquiringService {
     -merchant_id: str
-    +charge(bidder, amount)
+    +charge(bidder, amount: Decimal)
   }
   class AuctionStatus {
     <<Enum>>
@@ -47,54 +54,66 @@ namespace model {
     FINISHED_WITH_WINNER
     FINISHED_WITHOUT_WINNER
     WITHDRAWN
+    +get_label() str
   }
   class Auction {
     -auction_id: str
-    -lot
-    -start_time
-    -end_time
-    -minimum_increment
-    -status
+    -lot: Lot
+    -start_time: datetime
+    -end_time: datetime
+    -minimum_increment: Decimal
+    -acquiring_service: IAcquiringService
+    -status: AuctionStatus
+    -final_price: Decimal
+    -winner: Bidder
+    -rejection_reason: str
     +submit_for_moderation()
     +approve()
-    +reject(reason)
+    +reject(reason: str)
     +withdraw()
-    +place_bid(bidder, amount, submitted_at=None)
+    +place_bid(bidder, amount: Decimal, submitted_at=None) bool
     +close()
+    +determine_winner()
   }
   class Lot {
     -lot_id: str
     -description: str
-    -starting_price
+    -starting_price: Decimal
     -bids: list
-    -bid_persistence_service
-    +read_bids()
-    +add_bid(*args)
-    +update_bid(bid_id: str, *args)
-    +delete_bid(bid_id: str)
-    +get_highest_bid()
+    -bid_persistence_service: IBidPersistenceService
+    +read_bids() BidOperationResult
+    +add_bid(bid_id, amount, bidder_id, bidder_name) BidOperationResult
+    +update_bid(bid_id, amount, bidder_id, bidder_name) BidOperationResult
+    +delete_bid(bid_id) BidOperationResult
+    +get_highest_bid() Bid
+    +validate_bid_fields(amount, bidder_id, bidder_name) str
   }
   class Bid {
+    <<dataclass>>
     -bid_id: str
-    -amount
-    -submitted_at
-    -bidder
-    +__init__(bid_id=None, amount=None, submitted_at=None, bidder=None)
+    -amount: Decimal
+    -submitted_at: datetime
+    -bidder: Bidder
+    +create(amount: Decimal, submitted_at, bidder)$ Bid
+    +request(bid_id, amount, bidder_id, bidder_name)$ Bid
   }
   class BidRecord {
     <<dataclass>>
     -bid_id: str
     -lot_id: str
-    -amount
-    -submitted_at
+    -amount: Decimal
+    -submitted_at: datetime
     -bidder_id: str
     -bidder_name: str
+    +from_bid(lot_id: str, bid)$ BidRecord
   }
   class BidOperationResult {
     -successful: bool
     -failure: Failure
     -message: str
     -value
+    +success(message: str, value=None)$ BidOperationResult
+    +failure(failure: Failure, message: str)$ BidOperationResult
   }
   class Failure {
     <<Enum>>
@@ -107,81 +126,136 @@ namespace model {
   class IBidPersistenceService {
     <<Protocol>>
     +clear_bids()
-    +save_bid(lot_id, bid)
-    +find_all_bids()
-    +bid_id_exists(bid_id)
-    +update_bid(bid_id, amount, bidder_id, bidder_name)
-    +delete_bid(bid_id)
+    +save_bid(lot_id: str, bid)
+    +find_all_bids() list
+    +bid_id_exists(bid_id: str) bool
+    +update_bid(bid_id: str, amount, bidder_id: str, bidder_name: str) bool
+    +delete_bid(bid_id: str) bool
   }
-  class BidPersistenceException
+  class BidPersistenceException {
+    -cause
+  }
 }
 namespace view {
-  class WebPage
   class OnlineAuctionWebView {
-    +read(result)
-    +added(result)
-    +updated(result)
-    +deleted(result)
-    +invalid_request()
+    +read(result) OnlineAuctionWebResponse
+    +added(result) OnlineAuctionWebResponse
+    +updated(result) OnlineAuctionWebResponse
+    +deleted(result) OnlineAuctionWebResponse
+    +invalid_request() OnlineAuctionWebResponse
   }
   class OnlineAuctionWebResponse {
+    <<dataclass>>
     -status_code: int
     -body
+  }
+  class BidView {
+    <<dataclass>>
+    -bid_id: str
+    -amount
+    -submitted_at: str
+    -bidder_id: str
+    -bidder_name: str
+  }
+  class Message {
+    <<dataclass>>
+    -message: str
   }
 }
 namespace controller {
   class OnlineAuctionController {
-    -lot
-    -web_view
-    +read_bids()
-    +add_bid(bid_id, amount, bidder_id, bidder_name)
-    +update_bid(bid_id, amount, bidder_id, bidder_name)
-    +delete_bid(bid_id)
+    -lot: Lot
+    -web_view: OnlineAuctionWebView
+    +read_bids() OnlineAuctionWebResponse
+    +add_bid(bid_id, amount, bidder_id, bidder_name) OnlineAuctionWebResponse
+    +update_bid(bid_id, amount, bidder_id, bidder_name) OnlineAuctionWebResponse
+    +delete_bid(bid_id) OnlineAuctionWebResponse
+    +invalid_request() OnlineAuctionWebResponse
   }
 }
 namespace infrastructure {
   class WebServer {
     <<Protocol>>
-    +start(controller, port)
+    +start(controller, port: int)
   }
   class FlaskWebServer {
-    -app
+    -app: Flask
+    -controller
     -server
-    +register_routes(controller)
-    +bind(controller, port)
+    +start(controller, port: int)
+    +bind(controller, port: int)
     +serve()
+    +register_routes(controller)
   }
-  class WebServerStartupException
+  class AddBidRequest {
+    -bid_id
+    -amount
+    -bidder_id
+    -bidder_name
+  }
+  class UpdateBidRequest {
+    -amount
+    -bidder_id
+    -bidder_name
+  }
+  class WebServerStartupException {
+    -cause
+  }
   class SqliteBidPersistenceService {
     -connection
     +initialize_schema()
-    +find_all_bids()
-    +save_bid(lot_id, bid)
-    +update_bid(bid_id, amount, bidder_id, bidder_name)
-    +delete_bid(bid_id)
+    +clear_bids()
+    +save_bid(lot_id: str, bid)
+    +find_all_bids() list
+    +bid_id_exists(bid_id: str) bool
+    +update_bid(bid_id: str, amount, bidder_id: str, bidder_name: str) bool
+    +delete_bid(bid_id: str) bool
   }
-  class Main
+  class main {
+    <<module>>
+    +configure_console_encoding()
+    +is_port_available(port: int) bool
+    +run() int
+    +main()
+  }
 }
 
-Seller --|> AuctionParticipant
-Bidder --|> AuctionParticipant
-Moderator --|> AuctionParticipant
-Seller ..|> ITradingRules
-Moderator ..|> ITradingRules
-AcquiringService ..|> IAcquiringService
-FlaskWebServer ..|> WebServer
-SqliteBidPersistenceService ..|> IBidPersistenceService
+AuctionParticipant <|-- Seller
+AuctionParticipant <|-- Bidder
+AuctionParticipant <|-- Moderator
+ITradingRules <|.. Seller
+ITradingRules <|.. Bidder
+ITradingRules <|.. Moderator
+IAcquiringService <|.. AcquiringService
+IBidPersistenceService <|.. SqliteBidPersistenceService
+WebServer <|.. FlaskWebServer
+Seller o-- Lot : lots
+Seller ..> Auction : створює
+Moderator ..> Auction : перевіряє
+Bidder ..> Auction : place_bid
 Auction --> Lot
-Lot *-- Bid
-Bid --> Bidder
-Lot --> IBidPersistenceService
 Auction --> IAcquiringService
 Auction --> AuctionStatus
+Auction --> Bidder : winner
+Lot *-- Bid : bids
+Lot --> IBidPersistenceService
+Lot ..> BidOperationResult
+Lot ..> BidRecord
+Bid --> Bidder
 BidOperationResult --> Failure
+SqliteBidPersistenceService ..> BidRecord
+SqliteBidPersistenceService ..> BidPersistenceException
 OnlineAuctionController --> Lot
 OnlineAuctionController --> OnlineAuctionWebView
-OnlineAuctionWebView --> OnlineAuctionWebResponse
+OnlineAuctionWebView ..> OnlineAuctionWebResponse
+OnlineAuctionWebView ..> BidView
+OnlineAuctionWebView ..> Message
 FlaskWebServer --> OnlineAuctionController
-Main --> FlaskWebServer
-Main --> SqliteBidPersistenceService
-Main --> Lot
+FlaskWebServer ..> AddBidRequest
+FlaskWebServer ..> UpdateBidRequest
+FlaskWebServer ..> WebServerStartupException
+main ..> SqliteBidPersistenceService : створює
+main ..> Lot : створює
+main ..> OnlineAuctionWebView : створює
+main ..> OnlineAuctionController : створює
+main ..> FlaskWebServer : створює
