@@ -1,29 +1,32 @@
 # Онлайн-аукціон
 
-Локальний вебзастосунок на Java 21 для перегляду й керування ставками лоту
-«Вінтажний годинник» за шаблоном MVC. Модель `Lot` перевіряє правила предметної
-області та синхронізує ставки зі SQLite через `IBidPersistenceService`;
-`OnlineAuctionController` координує модель і `OnlineAuctionWebView`; вигляд
-перетворює результати моделі на HTTP-відповіді. Javalin і Jackson ізольовані в
-`JavalinWebServer`. Дані зберігаються у `target/onlineauction.db`.
+Локальний вебзастосунок Python для перегляду й керування ставками лоту
+«Вінтажний годинник» за шаблоном MVC. Модель зберігає правила предметної
+області та синхронізує ставки зі SQLite через протокол
+`IBidPersistenceService`; `OnlineAuctionController` координує модель і
+`OnlineAuctionWebView`; вигляд перетворює модельні результати на HTTP-відповіді.
+Flask ізольований у `FlaskWebServer`, а SQL — у
+`SqliteBidPersistenceService`.
 
-## Збирання та запуск
+## Налаштування та запуск
 
-Потрібні JDK 21 і Maven. У Windows PowerShell спочатку ввімкніть UTF-8, щоб
-українські повідомлення відображалися коректно, потім зберіть і запустіть:
+Для Windows і PowerShell потрібні Python 3.15 і доступ до команди `py`.
 
 ```powershell
-chcp 65001
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-mvn clean compile exec:java
+py -3.15 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m onlineauction.main
 ```
 
-Повна перевірка з тестами: `mvn clean verify`.
+Повна перевірка тестами:
 
-Сервер працює на `http://localhost:8080/` до натискання Ctrl+C. Вебсторінка
-завантажує збережені ставки; під час першого запуску нові демонстраційні дані
-не створюються. Ініціалізація старої таблиці додає `bid_id` і видаляє записи,
-які не мають ідентифікатора ставки.
+```powershell
+python -m pytest
+```
+
+Сервер працює на `http://localhost:8080/`. Дані зберігаються у
+`data/onlineauction.db`; каталог `data/` не включається до Git.
 
 ## HTTP-маршрути
 
@@ -34,9 +37,9 @@ mvn clean compile exec:java
 | `PUT /api/onlineauction/{id}` | Виправляє ставку за `bidId` | `200` |
 | `DELETE /api/onlineauction/{id}` | Видаляє ставку за `bidId` | `200` |
 
-Відповіді на зміни й помилки містять JSON-поле `message` українською мовою.
-Невалідний JSON або дані повертають `400`, відсутній `bidId` — `404`,
-заборонена зміна — `409`, помилка сховища — `500`.
+Відповіді містять українське JSON-поле `message`. Невалідні дані повертають
+`400`, відсутня ставка — `404`, заборонена зміна найвищої ставки — `409`,
+помилка сховища — `500`.
 
 ## Правила ставок
 
@@ -46,30 +49,19 @@ mvn clean compile exec:java
   `100.00`.
 - Час `submittedAt` створюється сервером і не змінюється під час виправлення.
 - Виправляти можна лише суму та дані учасника; `bidId` незмінний.
-- Найвищу ставку заборонено виправляти або видаляти. Відхилена зміна не
-  змінює SQLite чи таблицю на сторінці.
+- Найвищу ставку заборонено виправляти або видаляти.
 - Після успішної зміни вебсторінка повторно завантажує список із сервера.
-
-## Оформлення
-
-Використано стиль **«Офіційний»**: тло `#F3F4F6`, основний текст `#1F2937`,
-заголовки `#16324F`, рамки `#526579`, основна кнопка `#1D4ED8`, кнопка
-видалення `#B91C1C`, повідомлення успіху `#E8F5E9`/`#1B5E20` і відмови
-`#FDECEC`/`#8A1C1C`. Заголовки набрані Georgia, основний текст — Arial;
-сторінка використовує власний `style.css`, без CSS/JS-бібліотек і CDN.
 
 ## Архітектура та документація
 
 - **Модель**: `Lot`, `Bid`, `Bidder`, `IBidPersistenceService` і
-  `BidOperationResult`; бізнес-правила перевіряються в `Lot`, SQL — лише в
-  `SqliteBidPersistenceService`.
+  `BidOperationResult`; SQL — лише в `SqliteBidPersistenceService`.
 - **Вигляд**: `OnlineAuctionWebView`, `OnlineAuctionWebResponse` і статичні
   `index.html`, `script.js`, `style.css`.
-- **Контролер**: `OnlineAuctionController` делегує читання та зміни моделі й
-  передає результати вигляду.
-- **Інфраструктура**: `WebServer`, `JavalinWebServer`, `SqliteModule`,
-  `SqliteBidPersistenceService`, `LotFactory` та `Main`.
+- **Контролер**: `OnlineAuctionController`.
+- **Інфраструктура**: `WebServer`, `FlaskWebServer`,
+  `SqliteBidPersistenceService` і модульний корінь `main`.
 
-Діаграми класів, послідовності й компонентів містяться у `docs/class.mmd`,
-`docs/sequence.mmd` і `docs/component.puml`. Специфікація, API-контракт і
-сценарії перевірки: `specs/004-mvc-bid-management/`.
+Java-джерела збережено лише як історичне джерело в `legacy-java/`.
+Оновлені діаграми: `docs/class.mmd`, `docs/sequence.mmd`, `docs/state.mmd` і
+`docs/component.puml`; CRC-картки наведено в `docs/crc.md`.
