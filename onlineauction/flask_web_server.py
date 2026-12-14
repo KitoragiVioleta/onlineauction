@@ -98,8 +98,10 @@ class FlaskWebServer:
                 return None
             if "bidId" in payload and not isinstance(payload["bidId"], str):
                 return None
-            if "amount" in payload and not isinstance(payload["amount"], (Decimal, int)):
-                return None
+            if "amount" in payload:
+                amount = payload["amount"]
+                if isinstance(amount, bool) or not isinstance(amount, (Decimal, int)):
+                    return None
             return payload
         except (json.JSONDecodeError, UnicodeDecodeError):
             return None

@@ -150,6 +150,22 @@ def test_post_invalid_json_and_500(persistence):
     assert response.get_json() == {"message": "Не вдалося зберегти ставку"}
 
 
+def test_post_boolean_amount_is_invalid_json_type(persistence):
+    server, lot = make_server(persistence)
+    client = server.app.test_client()
+    message = {"message": "Запит має містити коректні дані у форматі JSON"}
+
+    for amount in (True, False):
+        response = client.post(
+            "/api/onlineauction",
+            json={"bidId": "b", "amount": amount, "bidderId": "u", "bidderName": "Олена"},
+        )
+        assert response.status_code == 400
+        assert response.get_json() == message
+        assert lot.bids == []
+        assert persistence.find_all_bids() == []
+
+
 def test_put_success(persistence):
     server, lot = make_server(persistence)
     lot.add_bid("low", Decimal("125"), "bidder-1", "Олена")
@@ -195,6 +211,26 @@ def test_put_400_404_409_500(persistence):
     )
     assert response.status_code == 500
     assert response.get_json() == {"message": "Не вдалося виправити ставку"}
+
+
+def test_put_boolean_amount_is_invalid_json_type(persistence):
+    server, lot = make_server(persistence)
+    lot.add_bid("low", Decimal("125"), "bidder-1", "Олена")
+    lot.add_bid("high", Decimal("130"), "bidder-2", "Іван")
+    client = server.app.test_client()
+    message = {"message": "Запит має містити коректні дані у форматі JSON"}
+    bids_before = tuple(lot.bids)
+    records_before = tuple(persistence.find_all_bids())
+
+    for amount in (True, False):
+        response = client.put(
+            "/api/onlineauction/low",
+            json={"amount": amount, "bidderId": "bidder-1", "bidderName": "Олена"},
+        )
+        assert response.status_code == 400
+        assert response.get_json() == message
+        assert tuple(lot.bids) == bids_before
+        assert tuple(persistence.find_all_bids()) == records_before
 
 
 def test_delete_success(persistence):
