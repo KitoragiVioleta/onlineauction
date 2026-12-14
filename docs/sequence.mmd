@@ -2,6 +2,7 @@ sequenceDiagram
   box view
     actor Користувач
     participant WebPage
+    participant OnlineAuctionWebView
   end
   box infrastructure
     participant FlaskWebServer
@@ -14,6 +15,22 @@ sequenceDiagram
   box model
     participant Lot
     participant Bid
+  end
+
+  participant Main
+
+  Main->>Main: перевірити порт 8080
+  alt Порт зайнятий
+    Main-->>Користувач: код 1; порт недоступний
+  else Порт вільний
+    Main->>SQLite: створити sqlite3-з'єднання
+    Main->>SqliteBidPersistenceService: new(connection)
+    SqliteBidPersistenceService->>SQLite: ініціалізувати таблицю bids
+    Main->>Lot: new(lot_id, description, starting_price, persistence)
+    Main->>OnlineAuctionWebView: new()
+    Main->>OnlineAuctionController: new(lot, web_view)
+    Main->>FlaskWebServer: bind(controller, 8080)
+    Main->>Користувач: Вебсервер запущено: http://localhost:8080/
   end
 
   Користувач->>WebPage: Відкрити localhost:8080
@@ -43,7 +60,16 @@ sequenceDiagram
   OnlineAuctionController->>Lot: update_bid(...)
   Lot->>SqliteBidPersistenceService: update_bid(...)
   SqliteBidPersistenceService->>SQLite: UPDATE bids
-  Lot-->>FlaskWebServer: 200/400/404/409/500
+  alt Найвища ставка
+    Lot-->>OnlineAuctionController: 409 Найвищу ставку не можна виправити
+  else Ставка дозволена
+    Lot-->>OnlineAuctionController: 200 Ставку успішно виправлено
+  else Не знайдено або помилка сховища
+    Lot-->>OnlineAuctionController: 404 або 500
+  end
+  OnlineAuctionController->>OnlineAuctionWebView: перетворити результат
+  OnlineAuctionWebView-->>FlaskWebServer: HTTP-відповідь
+  FlaskWebServer-->>WebPage: 200/400/404/409/500 з JSON
 
   Користувач->>WebPage: Видалити ставку
   WebPage->>FlaskWebServer: DELETE /api/onlineauction/{id}

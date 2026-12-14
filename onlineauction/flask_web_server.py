@@ -31,14 +31,7 @@ class FlaskWebServer:
         self.server = None
 
     def start(self, controller, port: int):
-        if controller is None:
-            raise ValueError("Контролер не може бути null")
-        self.register_routes(controller)
-        try:
-            self.server = make_server("localhost", port, self.app)
-        except OSError as exc:
-            raise WebServerStartupException("Не вдалося прив’язати вебсервер до порту", exc)
-        print("Вебсервер запущено: http://localhost:8080/")
+        self.bind(controller, port)
         self.server.serve_forever()
 
     def bind(self, controller, port: int):
@@ -140,5 +133,3 @@ class FlaskWebServer:
             ) + "}"
         return json.dumps(str(value), ensure_ascii=False)
 
-    def stop(self):
-        pass

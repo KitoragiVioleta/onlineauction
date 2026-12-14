@@ -16,8 +16,8 @@ stateDiagram-v2
   ON_MODERATION --> WITHDRAWN: зняття продавцем
   REJECTED --> WITHDRAWN: зняття продавцем
   ACTIVE --> ACTIVE: прийняти ставку [у межах часу і перша ставка ≥ стартова ціна або наступна ≥ поточна ціна + minimumIncrement]
-  ACTIVE --> FINISHED_WITH_WINNER: завершення часу [є прийняті ставки]
-  ACTIVE --> FINISHED_WITHOUT_WINNER: завершення часу [ставок немає]
+  ACTIVE --> FINISHED_WITH_WINNER: close() [є прийняті ставки]
+  ACTIVE --> FINISHED_WITHOUT_WINNER: close() [ставок немає]
   WITHDRAWN --> [*]: завершення знятого лоту
   FINISHED_WITH_WINNER --> [*]: фінальний результат
   FINISHED_WITHOUT_WINNER --> [*]: фінальний результат

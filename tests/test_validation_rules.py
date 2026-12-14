@@ -129,7 +129,7 @@ def test_seller_owned_lot_validation(persistence):
 def test_bidder_and_auction_participant_validation(persistence):
     bidder = Bidder("b", "Олена")
     with pytest.raises(ValueError):
-        bidder.place_bid(None, Decimal("100"))
+        bidder.place_bid(None, Decimal("100"), datetime.now())
     auction, lot, start = make_auction(persistence)
     before = tuple(lot.bids)
     assert not auction.place_bid(None, Decimal("100"), start + timedelta(minutes=10))

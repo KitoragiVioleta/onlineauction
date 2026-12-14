@@ -13,20 +13,11 @@ class Bid:
 
     def __init__(
         self,
-        bid_id=None,
-        amount=None,
-        submitted_at=None,
-        bidder=None,
+        bid_id: str,
+        amount: Decimal,
+        submitted_at: datetime,
+        bidder,
     ):
-        if (
-            bidder is None
-            and hasattr(submitted_at, "participant_id")
-            and amount is not None
-        ):
-            bidder = submitted_at
-            submitted_at = amount
-            amount = bid_id
-            bid_id = str(uuid4())
         if not isinstance(bid_id, str) or not bid_id.strip():
             raise ValueError("Ідентифікатор ставки не може бути порожнім")
         if amount is None:
@@ -42,6 +33,10 @@ class Bid:
         object.__setattr__(self, "amount", amount)
         object.__setattr__(self, "submitted_at", submitted_at)
         object.__setattr__(self, "bidder", bidder)
+
+    @classmethod
+    def create(cls, amount: Decimal, submitted_at: datetime, bidder):
+        return cls(str(uuid4()), amount, submitted_at, bidder)
 
     @classmethod
     def request(cls, bid_id, amount, bidder_id, bidder_name):

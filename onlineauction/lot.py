@@ -61,7 +61,7 @@ class Lot:
                 candidate.bidder.display_name,
             )
         if bidder_name is None and hasattr(bidder_id, "participant_id"):
-            bid = Bid(str(__import__("uuid").uuid4()), first, amount, bidder_id)
+            bid = Bid.create(first, amount, bidder_id)
             try:
                 self.bid_persistence_service.save_bid(self.lot_id, bid)
                 self.bids.append(bid)
